@@ -5,7 +5,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Loader2, Printer, Save, ArrowLeft } from "lucide-react";
+import { Loader2, Printer, Save, ArrowLeft, FileText } from "lucide-react";
+import { exportReportToWord } from "@/lib/vibrationReportWord";
 import { format, subDays } from "date-fns";
 import { buildReport } from "@/lib/vibrationReport";
 import ReportPreview from "./ReportPreview";
@@ -52,6 +53,12 @@ export default function VibrationReportDialog({ open, onClose, machine, points }
     setSavedId(r.id);
   };
 
+  const exportWord = async () => {
+    setBusy(true);
+    await exportReportToWord({ machine, meta, data, container: document.getElementById("vib-report") });
+    setBusy(false);
+  };
+
   const toggle = (sid) => setSelected((s) => (s.includes(sid) ? s.filter((x) => x !== sid) : [...s, sid]));
 
   return (
@@ -86,6 +93,7 @@ export default function VibrationReportDialog({ open, onClose, machine, points }
               <Button variant="outline" size="sm" onClick={() => setData(null)}><ArrowLeft className="w-4 h-4" />Zpět</Button>
               <div className="flex-1" />
               <Button variant="outline" size="sm" onClick={save} disabled={busy}>{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}{savedId ? "Uložit změny" : "Uložit zprávu"}</Button>
+              <Button variant="outline" size="sm" disabled={busy} onClick={exportWord}><FileText className="w-4 h-4" />Export Word</Button>
               <Button size="sm" onClick={() => window.print()}><Printer className="w-4 h-4" />Export PDF</Button>
             </div>
             <ReportPreview machine={machine} meta={meta} data={data} onChange={setData} />
