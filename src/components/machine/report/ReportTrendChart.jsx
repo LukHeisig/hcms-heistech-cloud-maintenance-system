@@ -9,7 +9,7 @@ export default function ReportTrendChart({ point }) {
       <p className="text-xs font-semibold mb-1">Trend rychlosti vibrací – {point.label} [mm/s]</p>
       <LineChart width={330} height={150} data={point.chart} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
         <CartesianGrid stroke="#e5e7eb" strokeDasharray="3 3" />
-        <XAxis dataKey="d" tick={{ fontSize: 9 }} />
+        <XAxis dataKey="d" tick={{ fontSize: 9 }} minTickGap={30} />
         <YAxis tick={{ fontSize: 9 }} />
         {ab != null && <ReferenceLine y={ab} stroke="#16a34a" strokeDasharray="4 3" />}
         {bc != null && <ReferenceLine y={bc} stroke="#eab308" strokeDasharray="4 3" />}

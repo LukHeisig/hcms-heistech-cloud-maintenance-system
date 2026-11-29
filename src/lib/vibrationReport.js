@@ -34,20 +34,27 @@ export async function buildReport({ machine, points, from, to }) {
   const out = [];
   for (const p of points) {
     const res = await base44.functions.invoke("getSensorTrend", { sensor_id: p.sensorId, from_date: from, limit: 5000 });
-    const rows = (res.data.data || []).filter((r) => r.ts_unix >= fromSec && r.ts_unix <= toSec);
+    const rows = (res.data.data || []).filter((r) => r.ts_unix >= fromSec && r.ts_unix <= toSec).sort((a, b) => a.ts_unix - b.ts_unix);
     const vmax = (r) => Math.max(r.vel_rms_x_mm_s || 0, r.vel_rms_y_mm_s || 0, r.vel_rms_z_mm_s || 0);
-    let velMax = null, axis = null, worstRow = null;
+    let velMax = null, axis = null;
     for (const r of rows) {
       for (const k of ["x", "y", "z"]) {
         const v = r[`vel_rms_${k}_mm_s`];
-        if (v != null && (velMax == null || v > velMax)) { velMax = v; axis = k; worstRow = r; }
+        if (v != null && (velMax == null || v > velMax)) { velMax = v; axis = k; }
       }
     }
-    const daily = {};
-    for (const r of rows) {
-      const d = new Date(r.ts_unix * 1000).toISOString().slice(0, 10);
-      const e = daily[d] || (daily[d] = { x: 0, y: 0, z: 0 });
-      for (const k of ["x", "y", "z"]) e[k] = Math.max(e[k], r[`vel_rms_${k}_mm_s`] || 0);
+    // Aktuální hodnoty = poslední měření za chodu stroje (jinak poslední měření); podle nich se klasifikuje pásmo
+    const runThr = machine?.motohours_threshold_mm_s ?? 0.3;
+    const cur = rows.filter((r) => vmax(r) >= runThr).pop() || rows[rows.length - 1] || null;
+    const velCur = cur ? vmax(cur) : null;
+    const accCur = cur?.oa_acc_z ?? null;
+    // Trend ze všech měření včetně odstávek stroje (max. ~400 bodů na graf)
+    const step = Math.ceil(rows.length / 400) || 1;
+    const chart = [];
+    for (let i = 0; i < rows.length; i += step) {
+      const e = { d: new Date(rows[i].ts_unix * 1000).toISOString().slice(5, 10).split("-").reverse().join(".") };
+      for (const k of ["x", "y", "z"]) e[k] = Math.round(Math.max(...rows.slice(i, i + step).map((r) => r[`vel_rms_${k}_mm_s`] || 0)) * 100) / 100;
+      chart.push(e);
     }
     const axisNames = Object.fromEntries(["x", "y", "z"].map((k) => [k, `${k.toUpperCase()} (${axisDirection(`vel_${k}`, p.orientation) || "?"})`]));
     const s = p.velStd || {};
@@ -58,16 +65,16 @@ export async function buildReport({ machine, points, from, to }) {
     out.push({
       label: p.label, sensorId: p.sensorId, count: rows.length,
       velMax, velAvg: avg(rows.map(vmax)), axis: dir ? dir[0].toUpperCase() : axis?.toUpperCase(),
-      velBand: band(velMax, s.limit_ab, s.limit_bc, s.limit_cd),
+      velCur, accCur,
+      velBand: band(velCur, s.limit_ab, s.limit_bc, s.limit_cd),
       accMax, envMax,
-      bearingBand: band(accMax, a.acc_limit_ab, a.acc_limit_bc, a.acc_limit_cd),
+      bearingBand: band(accCur, a.acc_limit_ab, a.acc_limit_bc, a.acc_limit_cd),
       trend: trendOf(rows.map(vmax)),
       limits: { ab: s.limit_ab, bc: s.limit_bc, cd: s.limit_cd },
       standardName: s.name || null,
       axisNames,
-      chart: Object.entries(daily).sort().map(([d, v]) => ({ d: d.slice(5).split("-").reverse().join("."),
-        x: Math.round(v.x * 100) / 100, y: Math.round(v.y * 100) / 100, z: Math.round(v.z * 100) / 100 })),
-      worstSensorDataId: worstRow?.sensor_data_id, velStd: p.velStd, accStd: p.accStd, bearing: p.bearing,
+      chart,
+      worstSensorDataId: cur?.sensor_data_id, velStd: p.velStd, accStd: p.accStd, bearing: p.bearing,
     });
   }
 
@@ -83,7 +90,7 @@ export async function buildReport({ machine, points, from, to }) {
       const rec = an.simple_recommendations;
       pt.fft = { summary: an.simple_summary || "", recommendations: Array.isArray(rec) ? rec.map((x) => x?.text || x?.action || x).join(" ") : (rec || "") };
     } catch (e) {
-      pt.fft = { summary: "FFT spektrum pro nejhorší měření není dostupné.", recommendations: "" };
+      pt.fft = { summary: "FFT spektrum pro aktuální měření není dostupné.", recommendations: "" };
     }
   }
 
@@ -100,7 +107,7 @@ function draftTexts(points, overall) {
   const rising = points.filter((p) => p.trend === "up").map((p) => p.label);
   const bear = worstBand(points.map((p) => p.bearingBand));
   let conclusion = overall
-    ? `Celkové hodnoty rychlosti vibrací RMS řadí chod stroje ve sledovaném období do pásma vibrací ${overall}.`
+    ? `Aktuální celkové hodnoty rychlosti vibrací RMS řadí chod stroje do pásma vibrací ${overall}.`
     : "Pro sledované období nejsou k dispozici data pro hodnocení dle normy.";
   if (rising.length) conclusion += ` Trend hodnot vykazuje nárůst na místech ${rising.join(", ")}.`;
   else if (overall) conclusion += " Trend hodnot je ve sledovaném období ustálený.";

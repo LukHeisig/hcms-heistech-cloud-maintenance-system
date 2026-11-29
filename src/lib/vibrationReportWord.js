@@ -74,8 +74,8 @@ ${data.overall ? `<td width="110" align="center" style="background:${BAND_COLOR[
 <p>&nbsp;</p>
 <table><tr>${info("OBDOBÍ", `${fmt(meta.from)} – ${fmt(meta.to)}`)}${info("NORMA", stds.map(([n]) => n).join(", ") || "—")}${info("ZPRACOVAL", meta.author)}${info("VYHOTOVENO", fmt(meta.created))}</tr></table>
 ${h("01 CELKOVÉ HODNOTY [mm/s, g]")}
-<table class="pts"><tr><th>Místo</th><th>Rychlost max</th><th>Průměr</th><th>Pásmo</th><th>Zrychlení max [g]</th><th>Obálka max [g]</th><th>Stav ložiska</th><th>Trend</th></tr>
-${data.points.map((p) => `<tr><td><b>${esc(p.label)}</b></td><td>${num(p.velMax)} ${p.axis ? `(${esc(p.axis)})` : ""}</td><td>${num(p.velAvg)}</td>${bandCell(p.velBand)}<td>${num(p.accMax)}</td><td>${num(p.envMax)}</td>${bandCell(p.bearingBand)}<td>${TREND[p.trend] || ""}</td></tr>`).join("")}</table>
+<table class="pts"><tr><th>Místo</th><th>Rychlost aktuální</th><th>Rychlost max</th><th>Průměr</th><th>Pásmo</th><th>Zrychlení max [g]</th><th>Obálka max [g]</th><th>Stav ložiska</th><th>Trend</th></tr>
+${data.points.map((p) => `<tr><td><b>${esc(p.label)}</b></td><td>${num(p.velCur)}</td><td>${num(p.velMax)} ${p.axis ? `(${esc(p.axis)})` : ""}</td><td>${num(p.velAvg)}</td>${bandCell(p.velBand)}<td>${num(p.accMax)}</td><td>${num(p.envMax)}</td>${bandCell(p.bearingBand)}<td>${TREND[p.trend] || ""}</td></tr>`).join("")}</table>
 ${h("02 ZÁVĚR")}<p>${text(data.conclusion)}</p>
 ${h("03 DOPORUČENÍ")}<p>${text(data.recommendation)}</p>
 ${h("04 TRENDY")}<table>${chartRows.join("")}</table>
