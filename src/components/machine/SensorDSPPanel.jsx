@@ -994,6 +994,7 @@ export default function SensorDSPPanel({
               visibleFreqs={visibleFreqs}
               activeRecordId={activeRecordId}
               onSelect={setManualRecordId}
+              cfg={bearingDefect}
             />
           )}
 

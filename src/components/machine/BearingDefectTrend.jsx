@@ -11,7 +11,7 @@ const HARM_COLORS = ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#8b5cf6", "#ec
 const fmt = (t, opts) => new Date(t * 1000).toLocaleString("cs-CZ", { timeZone: "UTC", ...opts });
 
 // Trend sumové hodnoty ložiskových defektů (nebo jednotlivých násobků) přes celou šířku
-export default function BearingDefectTrend({ machineId, sensorId, visibleFreqs, activeRecordId, onSelect }) {
+export default function BearingDefectTrend({ machineId, sensorId, visibleFreqs, activeRecordId, onSelect, cfg }) {
   const [mode, setMode] = useState("sum"); // sum | harm
   const types = Object.keys(BEARING_COLORS).filter((n) => visibleFreqs[n]);
 
@@ -69,6 +69,21 @@ export default function BearingDefectTrend({ machineId, sensorId, visibleFreqs, 
             </LineChart>
           </ResponsiveContainer>
         )}
+        <div className="mt-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 space-y-1">
+          <p className="font-semibold text-slate-700">Co je sumová (celková) hodnota</p>
+          <p>
+            Z otáček stroje a katalogových koeficientů ložiska se určí defektní frekvence (BPFO vnější kroužek, BPFI vnitřní kroužek, BSF valivý element, FTF klec).
+            Kolem ní a jejích násobků 1× až {cfg.harmonics}× se ve spektru obálky zrychlení Z vezme pásmo ± {cfg.pct} % (nejméně ± 1 spektrální čára).
+          </p>
+          <p>
+            V každém pásmu se použije nejvyšší špička a sumová hodnota je jejich RSS, tedy √(š₁² + š₂² + … + šₙ²), v g Peak.
+            Čáry ležící přesně na násobcích otáčkové frekvence se nezapočítávají.
+          </p>
+          <p>
+            Jedno číslo tak shrnuje energii daného defektu včetně jeho násobků. Důležitý je vývoj v čase: trvalý růst znamená rozvíjející se poškození, absolutní hodnotu porovnávejte jen v rámci stejného místa a stejných otáček.
+            Volba „Poruchové frekvence“ ukáže špičky jednotlivých násobků zvlášť.
+          </p>
+        </div>
         <p className="text-[11px] text-slate-500 mt-1">Klikem na bod v trendu se otevře spektrum daného měření. Zobrazují se jen měření za chodu stroje.</p>
       </CardContent>
     </Card>
