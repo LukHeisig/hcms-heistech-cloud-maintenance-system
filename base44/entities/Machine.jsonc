@@ -149,6 +149,21 @@
       "default": 3,
       "description": "Alarm podle trendu: upozornit, pokud trend p\u0159edpov\u00edd\u00e1 dosa\u017een\u00ed prahu do tolika dn\u00ed (0 = vypnuto)"
     },
+    "bearing_defect_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Sledovat \u00fazkop\u00e1smov\u00e9 hodnoty lo\u017eiskov\u00fdch defekt\u016f (BPFO, BPFI, BSF, FTF) z ob\u00e1lky zrychlen\u00ed"
+    },
+    "bearing_defect_band_percent": {
+      "type": "number",
+      "default": 5,
+      "description": "\u0160\u00ed\u0159ka p\u00e1sma kolem defektn\u00ed frekvence a jej\u00edch n\u00e1sobk\u016f (\u00b1 %)"
+    },
+    "bearing_defect_harmonics": {
+      "type": "number",
+      "default": 5,
+      "description": "Po\u010det n\u00e1sobk\u016f defektn\u00ed frekvence zahrnut\u00fdch do sumov\u00e9 hodnoty"
+    },
     "sensor_orientation_mode": {
       "type": "string",
       "enum": [

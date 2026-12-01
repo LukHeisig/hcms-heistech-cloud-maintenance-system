@@ -2,7 +2,8 @@
 // Otáčky se detekují automaticky jako nejvyšší pík v pásmu 6–80 Hz nebo v rozsahu otáček stroje (průměr os X/Y/Z).
 // Amplituda = RMS ±1 čáry kolem 1× v radiální ose (vyšší z X/Y), mm/s.
 
-const parse = (s: string | null | undefined): number[] => {
+const parse = (s: any): number[] => {
+  if (Array.isArray(s)) return s;
   if (!s) return [];
   try { return JSON.parse(s) || []; } catch (_) { return []; }
 };

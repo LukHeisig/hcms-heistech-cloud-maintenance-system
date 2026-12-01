@@ -814,6 +814,7 @@ export default function VibrationCardMQTT({ machine, enablePredictive, canConfig
         accStandardId: rec.acc_standard_id || null,
         tempStandardId: rec.temp_standard_id || null,
         bearingId: rec.bearing_id || null,
+        bearingDefectEnabled: !!rec.bearing_defect_enabled,
         orientation: rec.orientation || null,
         _dbId: rec.id,
       };
@@ -1620,6 +1621,10 @@ export default function VibrationCardMQTT({ machine, enablePredictive, canConfig
                 machineName={machine?.name}
                 historyFrom={machine?.vibration_history_from}
                 rpmRange={rpmRange}
+                machineId={machineId}
+                bearingDefect={machine?.bearing_defect_enabled && rowAssignments[activeRowIdx]?.bearingDefectEnabled
+                  ? { pct: machine.bearing_defect_band_percent ?? 5, harmonics: machine.bearing_defect_harmonics ?? 5 }
+                  : null}
                 measurementPoint={(() => { const r = schemaRows[activeRowIdx]; if (!r) return `Bod ${activeRowIdx + 1}`; const l = r.label || ""; const n = r.name || ""; return l && n && l !== n ? `${l} — ${n}` : (l || n || `Bod ${activeRowIdx + 1}`); })()}
               />
             </CardContent>

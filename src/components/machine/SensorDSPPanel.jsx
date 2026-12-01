@@ -13,6 +13,8 @@ import { Activity, RefreshCw, ZoomOut, Maximize2, X } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import VibrationAIAnalysis, { LimitEvaluationPanel } from "@/components/machine/VibrationAIAnalysis";
 import { detectRpmFromSpectrum } from "@/lib/rpmBand";
+import { renderBearingBands } from "@/components/machine/bearingBands";
+import BearingDefectTrend from "@/components/machine/BearingDefectTrend";
 
 // Barvy ložiskových frekvencí
 const BEARING_FREQ_COLORS = {
@@ -264,7 +266,8 @@ function renderBearingRefLines(freqLines, visibleFreqs, harmonics = false) {
 export default function SensorDSPPanel({
   sensorId, initialRecordId,
   velStandard, accStandard, tempStandard, temperature,
-  machineName, measurementPoint, bearing, historyFrom, rpmRange
+  machineName, measurementPoint, bearing, historyFrom, rpmRange,
+  machineId, bearingDefect
 }) {
   const { data: records = [], isLoading } = useQuery({
     queryKey: ["sensorDataWithFFT", sensorId, historyFrom],
@@ -662,6 +665,7 @@ export default function SensorDSPPanel({
                     <Tooltip />
                     <Line type="monotone" dataKey="amp" stroke="#f97316" dot={false} isAnimationActive={false} name="Amplituda" />
                     {zoomStates.env.refAreaLeft && zoomStates.env.refAreaRight && <ReferenceArea x1={zoomStates.env.refAreaLeft} x2={zoomStates.env.refAreaRight} strokeOpacity={0.3} />}
+                    {renderBearingBands(bearingFreqLines, visibleFreqs, bearingDefect, dsp.freqRes, dsp.specEnvZ.length * dsp.freqRes)}
                     {renderBearingRefLines(bearingFreqLines, visibleFreqs, bearingHarmonics)}
                     {rotRefLines.map(({ n, hz }) => (
                       <ReferenceLine key={`rot-env-${n}`} x={hz} stroke="#6366f1" strokeWidth={n === 1 ? 2 : 1}
@@ -962,6 +966,7 @@ export default function SensorDSPPanel({
                           <YAxis domain={['auto', 'auto']} allowDataOverflow tick={{ fontSize: 11 }} label={{ value: 'amplituda [g Peak]', angle: -90, position: 'insideLeft', style: { fontSize: 11, textAnchor: 'middle' } }} />
                           <Tooltip formatter={(v, n) => [v?.toFixed ? v.toFixed(4) : v, n]} labelFormatter={v => `${v} Hz`} />
                           <Line type="monotone" dataKey="amp" stroke="#f97316" dot={false} isAnimationActive={false} name="Obálka Z [g]" />
+                          {renderBearingBands(fsBearingFreqLines, fsVisibleFreqs, bearingDefect, dsp.freqRes, dsp.specEnvZ.length * dsp.freqRes)}
                           {!hcMode && fsZoom.refAreaLeft && fsZoom.refAreaRight && <ReferenceArea x1={fsZoom.refAreaLeft} x2={fsZoom.refAreaRight} strokeOpacity={0.3} fill="#6366f1" fillOpacity={0.1} />}
                           {renderBearingRefLines(fsBearingFreqLines, fsVisibleFreqs, fsBearingHarmonics)}
                           {fsRotLines.map(({ n, hz }) => (
@@ -980,6 +985,17 @@ export default function SensorDSPPanel({
               </Dialog>
             );
           })()}
+
+          {/* Trend ložiskových defektů — přes celou šířku pod spektry */}
+          {bearing && bearingDefect && (
+            <BearingDefectTrend
+              machineId={machineId}
+              sensorId={sensorId}
+              visibleFreqs={visibleFreqs}
+              activeRecordId={activeRecordId}
+              onSelect={setManualRecordId}
+            />
+          )}
 
           {/* AI Diagnostická analýza */}
           <VibrationAIAnalysis

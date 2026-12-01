@@ -59,6 +59,7 @@ import { useViewMode } from "@/components/ViewModeContext";
 import "@/components/admin/demipAdmin.css";
 import MotohoursSettings from "@/components/admin/MotohoursSettings";
 import UnbalanceSettings from "@/components/admin/UnbalanceSettings";
+import BearingDefectSettings from "@/components/admin/BearingDefectSettings";
 import RpmRangeSettings from "@/components/admin/RpmRangeSettings";
 import SensorOrientationSettings from "@/components/admin/SensorOrientationSettings";
 import "@/components/admin/demipAdminStructure.css";
@@ -279,6 +280,9 @@ export default function AdminMachines() {
         unbalance_enabled: machine.unbalance_enabled || false,
         unbalance_threshold_mm_s: machine.unbalance_threshold_mm_s ?? 2.8,
         unbalance_trend_alarm_days: machine.unbalance_trend_alarm_days ?? 3,
+        bearing_defect_enabled: machine.bearing_defect_enabled || false,
+        bearing_defect_band_percent: machine.bearing_defect_band_percent ?? 5,
+        bearing_defect_harmonics: machine.bearing_defect_harmonics ?? 5,
         rpm_min: machine.rpm_min ?? "",
         rpm_max: machine.rpm_max ?? "",
         sensor_orientation_mode: machine.sensor_orientation_mode || "same",
@@ -349,6 +353,9 @@ export default function AdminMachines() {
       unbalance_enabled: !!formData.unbalance_enabled,
       unbalance_threshold_mm_s: Math.max(0.01, parseFloat(formData.unbalance_threshold_mm_s) || 2.8),
       unbalance_trend_alarm_days: Math.max(0, parseInt(formData.unbalance_trend_alarm_days ?? 3, 10) || 0),
+      bearing_defect_enabled: !!formData.bearing_defect_enabled,
+      bearing_defect_band_percent: Math.min(20, Math.max(1, parseFloat(formData.bearing_defect_band_percent) || 5)),
+      bearing_defect_harmonics: Math.min(10, Math.max(1, parseInt(formData.bearing_defect_harmonics ?? 5, 10) || 5)),
       rpm_min: parseFloat(formData.rpm_min) > 0 ? parseFloat(formData.rpm_min) : null,
       rpm_max: parseFloat(formData.rpm_max) > 0 ? parseFloat(formData.rpm_max) : null,
       sensor_orientation_mode: formData.sensor_orientation_mode || "same",
@@ -876,6 +883,7 @@ export default function AdminMachines() {
                 <MotohoursSettings formData={formData} setFormData={setFormData} />
                 <RpmRangeSettings formData={formData} setFormData={setFormData} />
                 <UnbalanceSettings formData={formData} setFormData={setFormData} />
+                <BearingDefectSettings formData={formData} setFormData={setFormData} machineId={editingMachine?.id} />
                 <SensorOrientationSettings formData={formData} setFormData={setFormData} />
               </div>
             </div>

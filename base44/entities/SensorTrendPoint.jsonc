@@ -39,6 +39,30 @@
     "battery_voltage": {
       "type": "number",
       "description": "Nap\u011bt\u00ed baterie"
+    },
+    "bear_rpm": {
+      "type": "number",
+      "description": "Ot\u00e1\u010dky pou\u017eit\u00e9 pro v\u00fdpo\u010det lo\u017eiskov\u00fdch defekt\u016f (ot/min)"
+    },
+    "bear_bpfo_g": {
+      "type": "number",
+      "description": "Sumov\u00e1 hodnota BPFO z ob\u00e1lky (RSS \u0161pi\u010dek v p\u00e1smech, g)"
+    },
+    "bear_bpfi_g": {
+      "type": "number",
+      "description": "Sumov\u00e1 hodnota BPFI z ob\u00e1lky (g)"
+    },
+    "bear_bsf_g": {
+      "type": "number",
+      "description": "Sumov\u00e1 hodnota BSF z ob\u00e1lky (g)"
+    },
+    "bear_ftf_g": {
+      "type": "number",
+      "description": "Sumov\u00e1 hodnota FTF z ob\u00e1lky (g)"
+    },
+    "bear_harm_json": {
+      "type": "string",
+      "description": "\u0160pi\u010dky jednotliv\u00fdch n\u00e1sobk\u016f: {bpfo:[..], bpfi:[..], bsf:[..], ftf:[..]} (g)"
     }
   },
   "required": [

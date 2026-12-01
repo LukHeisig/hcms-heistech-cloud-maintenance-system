@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { secrets } from 'base44:runtime';
+import { bearingDefectsForSensor } from '../../shared/bearingDefect.ts';
 
 // ═════════════════════════════════════════════════════════════════════════════
 // AISSENS vibration webhook — opravená verze (DSP v2)
@@ -744,7 +745,22 @@ export default async function(req) {
   if (parsed.has_fft && sensorDataRecord &&
       (parsed.vel_rms_x_mm_s > 0 || parsed.vel_rms_y_mm_s > 0 || parsed.vel_rms_z_mm_s > 0)) {
     try {
+      // Úzkopásmové hodnoty ložiskových defektů (jen pro místa, kde je sledování zapnuté)
+      let bear = {};
+      try {
+        bear = (await bearingDefectsForSensor(base44.asServiceRole.entities, sensor_id, {
+          timestamp_unix: tsUnix,
+          frequency_resolution: parsed.frequency_resolution,
+          true_resolution_hz: parsed.true_resolution_hz,
+          oa_x: parsed.vel_rms_x_mm_s, oa_y: parsed.vel_rms_y_mm_s,
+          vel_x_json: parsed.vel_x ?? [], vel_y_json: parsed.vel_y ?? [], vel_z_json: parsed.vel_z ?? [],
+          env_z_json: parsed.env_z ?? [],
+        })) || {};
+      } catch (e) {
+        console.error("[BearingDefects] výpočet selhal:", e.message);
+      }
       await base44.asServiceRole.entities.SensorTrendPoint.create({
+        ...bear,
         sensor_id,
         sensor_data_id: sensorDataRecord.id,
         timestamp_unix: tsUnix,

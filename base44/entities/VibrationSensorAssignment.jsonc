@@ -23,6 +23,11 @@
     "bearing_id": {
       "type": "string"
     },
+    "bearing_defect_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Po\u010d\u00edtat a ukl\u00e1dat \u00fazkop\u00e1smov\u00e9 hodnoty lo\u017eiskov\u00fdch defekt\u016f pro toto m\u011b\u0159ic\u00ed m\u00edsto"
+    },
     "orientation": {
       "type": "string",
       "default": "VAH",
