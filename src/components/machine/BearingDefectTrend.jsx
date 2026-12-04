@@ -4,10 +4,18 @@ import { base44 } from "@/api/base44Client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine } from "recharts";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine, ReferenceArea } from "recharts";
 import { BEARING_COLORS } from "@/components/machine/bearingBands";
 
 const HARM_COLORS = ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#8b5cf6", "#ec4899", "#14b8a6", "#64748b", "#a16207", "#0f172a"];
+const RANGES = [
+  { key: "today", label: "Dnes" },
+  { key: "3d", label: "3 dny", days: 3 },
+  { key: "7d", label: "Týden", days: 7 },
+  { key: "30d", label: "Měsíc", days: 30 },
+  { key: "365d", label: "Rok", days: 365 },
+  { key: "all", label: "Vše" },
+];
 // Senzory ukládají místní čas jako UTC — neposouvat o časové pásmo
 const fmt = (t, opts) => new Date(t * 1000).toLocaleString("cs-CZ", { timeZone: "UTC", ...opts });
 
@@ -15,6 +23,9 @@ const fmt = (t, opts) => new Date(t * 1000).toLocaleString("cs-CZ", { timeZone: 
 export default function BearingDefectTrend({ machineId, sensorId, visibleFreqs, activeRecordId, onSelect, cfg }) {
   const [mode, setMode] = useState("sum"); // sum | harm
   const [avg, setAvg] = useState(1); // počet měření klouzavého průměru (1 = bez)
+  const [range, setRange] = useState("3d");
+  const [zoom, setZoom] = useState(null); // [od, do] výřez v rámci období
+  const [drag, setDrag] = useState(null); // právě tažený výřez
   const types = Object.keys(BEARING_COLORS).filter((n) => visibleFreqs[n]);
 
   const { data: points = [], isLoading } = useQuery({
@@ -46,7 +57,15 @@ export default function BearingDefectTrend({ machineId, sensorId, visibleFreqs, 
       return out;
     });
   }, [data, avg, harmCount]);
-  const activeT = data.find((d) => d.sd === activeRecordId)?.t;
+  // Zobrazené období + zoom (výřez tažením myší)
+  const visible = useMemo(() => {
+    const nowLocal = Date.now() / 1000 - new Date().getTimezoneOffset() * 60;
+    const days = RANGES.find((r) => r.key === range)?.days;
+    const from = range === "today" ? Math.floor(nowLocal / 86400) * 86400 : days ? nowLocal - days * 86400 : 0;
+    return chartData.filter((d) => d.t >= from && (!zoom || (d.t >= zoom[0] && d.t <= zoom[1])));
+  }, [chartData, range, zoom]);
+  const shortSpan = visible.length > 1 && visible[visible.length - 1].t - visible[0].t < 2 * 86400;
+  const activeT = visible.find((d) => d.sd === activeRecordId)?.t;
 
   return (
     <Card>
@@ -55,6 +74,11 @@ export default function BearingDefectTrend({ machineId, sensorId, visibleFreqs, 
           Trend ložiskových defektů z obálky Z (g Peak){mode === "harm" && harmType ? `, násobky ${harmType}` : ""}
         </CardTitle>
         <div className="flex gap-1 items-center flex-wrap">
+          {RANGES.map((r) => (
+            <Button key={r.key} size="sm" variant={range === r.key ? "default" : "outline"} className="h-6 px-2 text-xs"
+              onClick={() => { setRange(r.key); setZoom(null); }}>{r.label}</Button>
+          ))}
+          {zoom && <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => setZoom(null)}>Zrušit zoom</Button>}
           <Select value={String(avg)} onValueChange={(v) => setAvg(Number(v))}>
             <SelectTrigger className="h-6 w-44 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -76,12 +100,23 @@ export default function BearingDefectTrend({ machineId, sensorId, visibleFreqs, 
           <p className="text-sm text-slate-500">Klikněte nahoře na ložiskovou frekvenci (např. BPFO). Ve spektru obálky se vyznačí pásma a zde se zobrazí trend.</p>
         ) : !data.length ? (
           <p className="text-sm text-slate-500">Zatím nejsou spočtené žádné hodnoty. Spusťte „Přepočítat historii“ v administraci stroje.</p>
+        ) : !visible.length ? (
+          <p className="text-sm text-slate-500">Ve zvoleném období nejsou žádné hodnoty. Zvolte delší období.</p>
         ) : (
+          <div className="select-none">
           <ResponsiveContainer width="100%" height={260}>
-            <LineChart data={chartData} onClick={(e) => { const sd = e?.activePayload?.[0]?.payload?.sd; if (sd) onSelect(sd); }}>
+            <LineChart data={visible}
+              onMouseDown={(e) => { if (e?.activeLabel != null) setDrag([e.activeLabel, e.activeLabel]); }}
+              onMouseMove={(e) => { if (drag && e?.activeLabel != null) setDrag([drag[0], e.activeLabel]); }}
+              onMouseUp={(e) => {
+                if (drag && drag[0] !== drag[1]) setZoom([Math.min(...drag), Math.max(...drag)]);
+                else { const sd = e?.activePayload?.[0]?.payload?.sd; if (sd) onSelect(sd); }
+                setDrag(null);
+              }}
+              onMouseLeave={() => setDrag(null)}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="t" type="number" domain={["dataMin", "dataMax"]} tick={{ fontSize: 10 }}
-                tickFormatter={(t) => fmt(t, { day: "numeric", month: "numeric" })} />
+                tickFormatter={(t) => fmt(t, shortSpan ? { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "numeric" })} />
               <YAxis tick={{ fontSize: 10 }} width={50} />
               <Tooltip labelFormatter={(t) => fmt(t, { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                 formatter={(v, n) => [v?.toFixed ? v.toFixed(4) : v, n]} />
@@ -92,8 +127,10 @@ export default function BearingDefectTrend({ machineId, sensorId, visibleFreqs, 
                     <Line key={i} type="monotone" dataKey={`h${i + 1}`} name={`${i + 1}× ${harmType}`} stroke={HARM_COLORS[i]} dot={false} isAnimationActive={false} connectNulls />
                   ))}
               {activeT != null && <ReferenceLine x={activeT} stroke="#0f172a" strokeDasharray="4 2" />}
+              {drag && drag[0] !== drag[1] && <ReferenceArea x1={drag[0]} x2={drag[1]} fill="#2563eb" fillOpacity={0.15} />}
             </LineChart>
           </ResponsiveContainer>
+          </div>
         )}
         <div className="mt-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 space-y-1">
           <p className="font-semibold text-slate-700">Co je sumová (celková) hodnota</p>
@@ -110,7 +147,7 @@ export default function BearingDefectTrend({ machineId, sensorId, visibleFreqs, 
             Volba „Poruchové frekvence“ ukáže špičky jednotlivých násobků zvlášť.
           </p>
         </div>
-        <p className="text-[11px] text-slate-500 mt-1">Klikem na bod v trendu se otevře spektrum daného měření. Zobrazují se jen měření za chodu stroje.</p>
+        <p className="text-[11px] text-slate-500 mt-1">Klikem na bod v trendu se otevře spektrum daného měření. Tažením myší přes graf přiblížíte vybraný úsek. Zobrazují se jen měření za chodu stroje.</p>
       </CardContent>
     </Card>
   );
