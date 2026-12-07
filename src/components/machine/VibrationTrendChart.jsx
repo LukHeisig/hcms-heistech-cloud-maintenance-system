@@ -10,6 +10,11 @@ import { TrendingUp, RefreshCw, ZoomIn, ZoomOut, Plus } from "lucide-react";
 import { format } from "date-fns";
 import TrendCompareSelect, { COMPARE_OPTIONS, COMPARE_COLORS } from "@/components/machine/TrendCompareSelect";
 import useTrendCompareData, { nearestValue } from "@/hooks/useTrendCompareData";
+import { worstPrediction } from "@/lib/trendPrediction";
+import TrendPredictionInfo from "@/components/machine/TrendPredictionInfo";
+
+// Metriky, pro které dává predikce smysl
+const PREDICT_METRICS = ["vel_xyz", "vel_x", "vel_y", "vel_z", "acc_z", "env_z"];
 
 // Mapování metrik na SensorFFTData pole
 const METRIC_DEFS = {
@@ -137,7 +142,7 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
 
   const allChartData = useMemo(() => {
     const points = historyData.map(r => {
-      const point = { ts: r.ts, sensor_data_id: r.sensor_data_id };
+      const point = { ts: r.ts, ts_unix: r.ts_unix, sensor_data_id: r.sensor_data_id };
       metricDef.lines.forEach(l => { point[l.key] = r[l.key]; });
       activeCmps.forEach((c, i) => { point[`__cmp${c.idx}`] = nearestValue(cmpQueries[i]?.data, r.ts_unix); });
       return point;
@@ -155,6 +160,40 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
     const { left, right } = zoomedRange;
     return allChartData.slice(Math.min(left, right), Math.max(left, right) + 1);
   }, [allChartData, zoomedRange]);
+
+  // Predikce dosažení limitu: přímka z měření za chodu za posledních až 90 dní
+  const canPredict = PREDICT_METRICS.includes(metricKey) && (limits?.bc != null || limits?.cd != null);
+  const [predictOn, setPredictOn] = useState(false);
+  const { data: predictRows = [], isLoading: predictLoading } = useQuery({
+    queryKey: ["sensorTrendPredict", sensorId, historyFrom],
+    queryFn: async () => (await base44.functions.invoke('getSensorTrend', {
+      sensor_id: sensorId, days: 90, limit: 5000, from_date: historyFrom || null,
+    })).data?.data ?? [],
+    enabled: !!sensorId && predictOn && canPredict,
+    staleTime: 600000,
+  });
+  const prediction = useMemo(
+    () => (predictOn && canPredict && !predictLoading ? worstPrediction(predictRows, metricDef.lines, limits, idleThresholdPercent) : null),
+    [predictOn, canPredict, predictLoading, predictRows, metricDef, limits, idleThresholdPercent]);
+
+  // Data grafu doplněná o přímku trendu a její protažení k limitu
+  const plotData = useMemo(() => {
+    const p = prediction;
+    if (!p || p.slope == null) return chartData;
+    const rows = chartData.map(d => (d.ts_unix >= p.t0
+      ? { ...d, __pred: Math.max(0, p.intercept + p.slope * (d.ts_unix - p.t0) / 86400) } : d));
+    if (p.status !== "rising" || zoomedRange) return rows;
+    const n = Math.min(30, Math.max(1, Math.ceil(p.days_left)));
+    for (let i = 1; i <= n; i++) {
+      const d = (p.days_left * i) / n;
+      rows.push({
+        ts: new Date(Date.now() + d * 86400000).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }),
+        __pred: p.current + p.slope * d,
+      });
+    }
+    return rows;
+  }, [chartData, prediction, zoomedRange]);
+  const etaTs = plotData.length > chartData.length ? plotData[plotData.length - 1].ts : null;
 
   // Výpočet rozsahu osy Y
   const yDomain = useMemo(() => {
@@ -179,6 +218,7 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
   const handleMouseDown = useCallback((e) => {
     if (!e?.activeLabel) return;
     const idx = allChartData.findIndex(d => d.ts === e.activeLabel);
+    if (idx < 0) return; // budoucí body predikce
     setZoomDragging(idx);
     setZoomLeft(idx);
     setZoomRight(null);
@@ -187,6 +227,7 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
   const handleMouseMove = useCallback((e) => {
     if (zoomDragging == null || !e?.activeLabel) return;
     const idx = allChartData.findIndex(d => d.ts === e.activeLabel);
+    if (idx < 0) return;
     setZoomRight(idx);
   }, [zoomDragging, allChartData]);
 
@@ -292,6 +333,18 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
               Jen chod stroje
             </button>
           )}
+          {canPredict && (
+            <button
+              onClick={() => setPredictOn(v => !v)}
+              title="Odhad data dosažení limitu podle trendu za posledních až 90 dní (jen měření za chodu stroje)"
+              className={`px-2 py-0.5 rounded border text-xs font-medium transition-colors whitespace-nowrap ${
+                predictOn ? "bg-blue-600 text-white border-blue-600"
+                : "bg-white text-slate-500 border-slate-300 hover:border-blue-400 hover:text-blue-600"
+              }`}
+            >
+              Predikce
+            </button>
+          )}
           <span className="text-slate-400 whitespace-nowrap">Porovnat s:</span>
           {compares.map((c, i) => (
             <TrendCompareSelect key={i} value={c} color={COMPARE_COLORS[i % COMPARE_COLORS.length]}
@@ -333,7 +386,7 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
         ) : (
           <ResponsiveContainer width="100%" height={220}>
             <LineChart
-              data={chartData}
+              data={plotData}
               margin={{ top: 4, right: 60, left: 0, bottom: 4 }}
               onMouseDown={handleMouseDown}
               onMouseMove={handleMouseMove}
@@ -385,6 +438,16 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
                   label={{ value: "C/D", position: "right", fontSize: 10, fill: "#ef4444" }} />
               )}
 
+              {/* Predikce: přímka trendu a datum dosažení limitu */}
+              {prediction?.slope != null && (
+                <Line type="linear" dataKey="__pred" name={`Predikce ${prediction.line.name}`} stroke={prediction.line.color}
+                  strokeWidth={1.5} strokeDasharray="6 4" dot={false} activeDot={false} isAnimationActive={false} connectNulls />
+              )}
+              {etaTs && (
+                <ReferenceLine x={etaTs} stroke="#64748b" strokeDasharray="3 3"
+                  label={{ value: etaTs.split(/\s+/).slice(0, 3).join(" "), position: "insideTopRight", fontSize: 10, fill: "#475569" }} />
+              )}
+
               {/* Zoom výběr */}
               {zoomLeft != null && zoomRight != null && (
                 <ReferenceArea
@@ -426,6 +489,9 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
               ))}
             </LineChart>
           </ResponsiveContainer>
+        )}
+        {predictOn && canPredict && (
+          <TrendPredictionInfo prediction={prediction} loading={predictLoading} unit={metricKey.startsWith("vel") ? "mm/s" : "g"} />
         )}
       </CardContent>
     </Card>
