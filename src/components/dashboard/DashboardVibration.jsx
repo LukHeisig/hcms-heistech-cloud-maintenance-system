@@ -17,7 +17,7 @@ export default function DashboardVibration({ user, companies, lines, machines, v
     { label: "Senzory offline", value: vib.offlineCount, icon: WifiOff, note: "bez dat déle než 12 h", onClick: vib.offlineCount > 0 ? () => setOfflineOpen(true) : undefined },
     { label: "Slabá baterie", value: vib.lowBatteryCount, icon: BatteryLow, note: "úroveň 1/4 a méně", onClick: vib.lowBatteryCount > 0 ? () => setBatteryOpen(true) : undefined },
   ];
-  const monitored = machines.filter(machine => machine.vibration_source === "vse" || machine.monitor_vibration || vib.byMachine[machine.id]);
+  const monitored = machines.filter(machine => machine.vibration_source === "vse" || machine.monitor_vibration || machine.vibration_schema_id || vib.byMachine[machine.id]);
   return <>
     <DashboardSummary items={items} />
     <OfflineSensorsDialog open={offlineOpen} onOpenChange={setOfflineOpen} sensors={vib.offlineSensors || []} machines={machines} />
