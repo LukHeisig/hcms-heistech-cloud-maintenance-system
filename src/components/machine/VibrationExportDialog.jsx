@@ -19,13 +19,13 @@ export default function VibrationExportDialog({ open, onClose, machineName, poin
     setLoading(true);
     const toSec = new Date(to + "T23:59:59Z").getTime() / 1000;
     const num = (v) => (v == null ? "" : String(Math.round(v * 1000) / 1000).replace(".", ","));
-    const lines = ["Místo;Snímač;Datum a čas;Vel X [mm/s];Vel Y [mm/s];Vel Z [mm/s];Zrychlení Z [g];Obálka Z [g]"];
+    const lines = ["Místo;Snímač;Datum a čas;Vel X [mm/s];Vel Y [mm/s];Vel Z [mm/s];Zrychlení Z [g];Obálka Z [g];Teplota [°C]"];
     for (const p of points.filter((p) => selected.includes(p.sensorId))) {
       const res = await base44.functions.invoke("getSensorTrend", { sensor_id: p.sensorId, from_date: from, limit: 5000 });
       for (const r of res.data.data || []) {
         if (r.ts_unix > toSec) continue;
         const dt = new Date(r.ts_unix * 1000).toISOString().slice(0, 16).replace("T", " ");
-        lines.push([p.label, p.sensorId, dt, num(r.vel_rms_x_mm_s), num(r.vel_rms_y_mm_s), num(r.vel_rms_z_mm_s), num(r.oa_acc_z), num(r.env_rms_z)].join(";"));
+        lines.push([p.label, p.sensorId, dt, num(r.vel_rms_x_mm_s), num(r.vel_rms_y_mm_s), num(r.vel_rms_z_mm_s), num(r.oa_acc_z), num(r.env_rms_z), num(r.temperature)].join(";"));
       }
     }
     const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
