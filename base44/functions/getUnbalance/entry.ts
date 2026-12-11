@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { canAccessSensor } from '../../shared/access.ts';
-import { computeUnbalance } from '../../shared/unbalance.ts';
+import { computeUnbalance, machineRun } from '../../shared/unbalance.ts';
 import { predictUnbalance, weightedMedian } from '../../shared/unbalanceTrend.ts';
 
 // Vrátí aktuální míru nevývahy pro všechna ložiska (přiřazené snímače) stroje
@@ -26,7 +26,7 @@ export default async function(req) {
     }
 
     const threshold = machine.unbalance_threshold_mm_s || 2.8;
-    const runThr = machine.motohours_threshold_mm_s ?? 0.3;
+    const runThr = machineRun(machine);
     const rpmRange = { min: machine.rpm_min, max: machine.rpm_max };
     // Vadné záznamy snímače s časem v budoucnosti se nepočítají
     const maxTs = Math.floor(Date.now() / 1000) + 3600;
