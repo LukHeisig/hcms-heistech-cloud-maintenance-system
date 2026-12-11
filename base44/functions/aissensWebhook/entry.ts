@@ -752,7 +752,7 @@ export default async function(req) {
           timestamp_unix: tsUnix,
           frequency_resolution: parsed.frequency_resolution,
           true_resolution_hz: parsed.true_resolution_hz,
-          oa_x: parsed.vel_rms_x_mm_s, oa_y: parsed.vel_rms_y_mm_s,
+          oa_x: parsed.vel_rms_x_mm_s, oa_y: parsed.vel_rms_y_mm_s, oa_acc_z: parsed.rms_z_g,
           vel_x_json: parsed.vel_x ?? [], vel_y_json: parsed.vel_y ?? [], vel_z_json: parsed.vel_z ?? [],
           env_z_json: parsed.env_z ?? [],
         })) || {};

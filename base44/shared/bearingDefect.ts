@@ -3,7 +3,7 @@
 // (nejméně ± 1 čára), v každém pásmu nejvyšší špička a z nich RSS = sumová hodnota [g].
 // Čáry ležící přesně na násobcích otáčkové frekvence se do pásem nepočítají.
 
-import { computeUnbalance } from './unbalance.ts';
+import { computeUnbalance, machineRun } from './unbalance.ts';
 
 const G = 9.80665; // spektrum obálky je uloženo v m/s²
 export const DEFECT_TYPES = ['bpfo', 'bpfi', 'bsf', 'ftf'];
@@ -32,7 +32,7 @@ export function bearingCoefs(b: any) {
 
 // Vrátí pole k uložení do trendového bodu, nebo null (stroj stojí / chybí spektrum)
 export function computeBearingDefects(fft: any, bearing: any, machine: any) {
-  const u = computeUnbalance(fft, 0, machine.motohours_threshold_mm_s ?? 0.3, { min: machine.rpm_min, max: machine.rpm_max });
+  const u = computeUnbalance(fft, 0, machineRun(machine), { min: machine.rpm_min, max: machine.rpm_max });
   if (!u || !u.running || !(u.freq > 0)) return null;
   const env = arr(fft.env_z_json);
   if (!env.length) return null;

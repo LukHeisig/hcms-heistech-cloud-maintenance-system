@@ -3,7 +3,7 @@ import { canAccessSensor } from '../../shared/access.ts';
 import { computeBearingDefects, BEAR_FIELDS } from '../../shared/bearingDefect.ts';
 
 const FFT_FIELDS = ['id', 'sensor_id', 'sensor_data_id', 'timestamp_unix', 'frequency_resolution', 'true_resolution_hz',
-  'oa_x', 'oa_y', 'vel_x_json', 'vel_y_json', 'vel_z_json', 'env_z_json'];
+  'oa_x', 'oa_y', 'oa_acc_z', 'vel_x_json', 'vel_y_json', 'vel_z_json', 'env_z_json'];
 
 // Payload: { action: 'trend' | 'recompute', machineId, sensorId, cursor? }
 export default async function(req) {
