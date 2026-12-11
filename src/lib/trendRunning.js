@@ -1,17 +1,17 @@
-// Určení chodu stroje v trendu: měření nad prahem (% maxima období) zvolené veličiny
-const SOURCE_KEYS = {
-  velocity: ["vel_rms_x_mm_s", "vel_rms_y_mm_s", "vel_rms_z_mm_s"],
-  acceleration: ["oa_acc_z"],
-};
+// Určení chodu stroje v trendu: stejný zdroj a práh chodu jako u motohodin, nevývahy a ložiskových defektů
+import { runLevel, runThreshold } from "@/lib/machineRunState";
 
-export const IDLE_SOURCE_LABELS = { velocity: "rychlost vibrací", acceleration: "zrychlení Z" };
+// Popis triggeru chodu, např. "zrychlení Z nad 0,3 g"
+export function runTriggerLabel(machine) {
+  const byAcc = machine?.motohours_source === "acceleration";
+  const value = String(runThreshold(machine)).replace(".", ",");
+  return `${byAcc ? "zrychlení Z" : "rychlost vibrací"} nad ${value} ${byAcc ? "g" : "mm/s"}`;
+}
 
 // Vrací pole true/false (stroj běží) ke každému řádku trendu
-export function runningFlags(rows, source, percent) {
-  const keys = SOURCE_KEYS[source] || SOURCE_KEYS.velocity;
-  const peak = (r) => Math.max(0, ...keys.map((k) => r[k] ?? 0));
-  const threshold = rows.reduce((m, r) => Math.max(m, peak(r)), 0) * (percent / 100);
-  return rows.map((r) => peak(r) > threshold);
+export function runningFlags(rows, machine) {
+  const threshold = runThreshold(machine);
+  return rows.map((r) => runLevel(machine, r) > threshold);
 }
 
 // Úseky grafu, kdy stroj stál: od prvního měření v klidu do prvního měření za chodu

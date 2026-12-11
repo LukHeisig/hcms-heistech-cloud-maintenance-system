@@ -11,7 +11,7 @@ import { format } from "date-fns";
 import TrendCompareSelect, { COMPARE_OPTIONS, COMPARE_COLORS } from "@/components/machine/TrendCompareSelect";
 import useTrendCompareData, { nearestValue } from "@/hooks/useTrendCompareData";
 import { worstPrediction } from "@/lib/trendPrediction";
-import { runningFlags, stoppedIntervals, IDLE_SOURCE_LABELS } from "@/lib/trendRunning";
+import { runningFlags, stoppedIntervals, runTriggerLabel } from "@/lib/trendRunning";
 import TrendPredictionInfo from "@/components/machine/TrendPredictionInfo";
 
 // Metriky, pro které dává predikce smysl
@@ -96,7 +96,7 @@ const CUSTOM_TOOLTIP = ({ active, payload, label }) => {
 };
 
 // limits: { ab, bc, cd } — hodnoty limitů pro zobrazení v grafu (nepovinné)
-export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, onSelectRecord, selectedSensorDataId, limits, historyFrom, idleThresholdPercent = 10, idleSource = "velocity", machineId, compareSensors = [] }) {
+export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, onSelectRecord, selectedSensorDataId, limits, historyFrom, runMachine, machineId, compareSensors = [] }) {
   const metricDef = METRIC_DEFS[metricKey] || METRIC_DEFS.vel_xyz;
   const [yScaleMode, setYScaleMode] = useState("auto");
   const [rangeDays, setRangeDays] = useState(3); // null = vše, default = 3 dny
@@ -142,8 +142,8 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
   const cmpSeriesKey = cmpQueries.map(q => q.dataUpdatedAt).join(",") + activeCmps.map(c => c.sensorId + c.key).join(",");
 
   const allChartData = useMemo(() => {
-    // Chod stroje podle zvolené veličiny (rychlost / zrychlení) a prahu v % maxima období
-    const flags = runningFlags(historyData, idleSource, idleThresholdPercent);
+    // Chod stroje podle zdroje a prahu chodu nastaveného u stroje
+    const flags = runningFlags(historyData, runMachine);
     const points = historyData.map((r, i) => {
       const point = { ts: r.ts, ts_unix: r.ts_unix, sensor_data_id: r.sensor_data_id, __running: flags[i] };
       metricDef.lines.forEach(l => { point[l.key] = r[l.key]; });
@@ -152,7 +152,7 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
     });
     if (!runningOnly || isTemperature) return points;
     return points.filter(p => p.__running);
-  }, [historyData, metricDef, runningOnly, isTemperature, idleThresholdPercent, idleSource, cmpSeriesKey]);
+  }, [historyData, metricDef, runningOnly, isTemperature, runMachine, cmpSeriesKey]);
 
   // Aplikace zoomu
   const chartData = useMemo(() => {
@@ -174,8 +174,8 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
     staleTime: 600000,
   });
   const prediction = useMemo(
-    () => (predictOn && canPredict && !predictLoading ? worstPrediction(predictRows, metricDef.lines, limits, idleThresholdPercent, idleSource) : null),
-    [predictOn, canPredict, predictLoading, predictRows, metricDef, limits, idleThresholdPercent, idleSource]);
+    () => (predictOn && canPredict && !predictLoading ? worstPrediction(predictRows, metricDef.lines, limits, runMachine) : null),
+    [predictOn, canPredict, predictLoading, predictRows, metricDef, limits, runMachine]);
 
   // Data grafu doplněná o přímku trendu a její protažení k limitu
   const plotData = useMemo(() => {
@@ -325,7 +325,7 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
           {!isTemperature && (
             <button
               onClick={() => { setRunningOnly(v => !v); resetZoom(); }}
-              title={`Skrýt měření, kdy stroj stál (${IDLE_SOURCE_LABELS[idleSource]} pod ${idleThresholdPercent} % maxima období)`}
+              title={`Skrýt měření, kdy stroj stál (chod: ${runTriggerLabel(runMachine)})`}
               className={`px-2 py-0.5 rounded border text-xs font-medium transition-colors whitespace-nowrap ${
                 runningOnly ? "bg-blue-600 text-white border-blue-600"
                 : "bg-white text-slate-500 border-slate-300 hover:border-blue-400 hover:text-blue-600"
@@ -500,7 +500,7 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
           <div className="flex items-center gap-4 text-xs text-slate-500 mt-2 flex-wrap">
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm inline-block bg-slate-400/40 border border-slate-300" />Stroj stál</span>
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm inline-block bg-white border border-slate-300" />Stroj jel</span>
-            <span className="text-slate-400">podle: {IDLE_SOURCE_LABELS[idleSource]}, práh {idleThresholdPercent} % maxima období</span>
+            <span className="text-slate-400">chod stroje: {runTriggerLabel(runMachine)}</span>
           </div>
         )}
         {predictOn && canPredict && (

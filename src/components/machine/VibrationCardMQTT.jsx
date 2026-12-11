@@ -1580,8 +1580,7 @@ export default function VibrationCardMQTT({ machine, enablePredictive, canConfig
             metricKey={activeTrendMetric}
             sensorLabel={trendLabel}
             limits={trendLimits}
-            idleThresholdPercent={machine?.idle_threshold_percent ?? 10}
-            idleSource={machine?.idle_source || "velocity"}
+            runMachine={machine}
             onSelectRecord={(sensorDataId) => {
               setTrendSelectedSensorDataId(sensorDataId);
               const rowIdx = Object.entries(rowSensors).find(([, sid]) => sid === activeTrendSensorId)?.[0];

@@ -41,12 +41,12 @@ export function predictTrend(points, limits, now) {
 const rank = (p) => (p.status === "exceeded" ? 1e9 : p.status === "rising" ? 1e6 - p.days_left : p.status === "stable" ? 1 : 0);
 
 // rows: data z trendu (ts_unix + hodnoty), lines: křivky metriky. Vrací predikci nejhorší křivky.
-export function worstPrediction(rows, lines, limits, idlePercent, idleSource) {
+export function worstPrediction(rows, lines, limits, machine) {
   // Senzory ukládají místní čas jako UTC
   const now = Date.now() / 1000 - new Date().getTimezoneOffset() * 60;
   const valid = rows.filter((r) => r.ts_unix > 0 && r.ts_unix <= now + 3600);
   // Jen měření za chodu stroje
-  const flags = runningFlags(valid, idleSource, idlePercent);
+  const flags = runningFlags(valid, machine);
   const running = valid.filter((_, i) => flags[i]);
   return lines
     .map((l) => ({

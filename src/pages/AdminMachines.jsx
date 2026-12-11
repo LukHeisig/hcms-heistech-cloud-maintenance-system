@@ -61,7 +61,6 @@ import MotohoursSettings from "@/components/admin/MotohoursSettings";
 import UnbalanceSettings from "@/components/admin/UnbalanceSettings";
 import BearingDefectSettings from "@/components/admin/BearingDefectSettings";
 import RpmRangeSettings from "@/components/admin/RpmRangeSettings";
-import IdleSourceSelect from "@/components/admin/IdleSourceSelect";
 import SensorOrientationSettings from "@/components/admin/SensorOrientationSettings";
 import "@/components/admin/demipAdminStructure.css";
 
@@ -273,8 +272,6 @@ export default function AdminMachines() {
         vibration_source: machine.vibration_source || "aissens",
         vibration_schema_id: machine.vibration_schema_id || null,
         alarm_delay_count: machine.alarm_delay_count || 1,
-        idle_threshold_percent: machine.idle_threshold_percent ?? 10,
-        idle_source: machine.idle_source || "velocity",
         motohours_enabled: machine.motohours_enabled || false,
         motohours_initial: machine.motohours_initial ?? 0,
         motohours_from: machine.motohours_from ? format(new Date(machine.motohours_from), "yyyy-MM-dd'T'HH:mm") : "",
@@ -309,8 +306,9 @@ export default function AdminMachines() {
         vibration_source: "aissens",
         vibration_schema_id: null,
         alarm_delay_count: 1,
-        idle_threshold_percent: 10,
-        idle_source: "velocity",
+        motohours_source: "velocity",
+        motohours_threshold_mm_s: 0.3,
+        motohours_threshold_g: 0.1,
         vibration_history_from: "",
         photo_url: "",
         parent_id: null,
@@ -350,8 +348,6 @@ export default function AdminMachines() {
       vibration_source: formData.vibration_source || "aissens",
       vibration_schema_id: formData.vibration_schema_id || null,
       alarm_delay_count: Math.max(1, parseInt(formData.alarm_delay_count) || 1),
-      idle_threshold_percent: Math.min(100, Math.max(0, parseFloat(formData.idle_threshold_percent) || 10)),
-      idle_source: formData.idle_source || "velocity",
       motohours_enabled: !!formData.motohours_enabled,
       motohours_initial: Math.max(0, parseFloat(formData.motohours_initial) || 0),
       motohours_from: formData.motohours_from ? new Date(formData.motohours_from).toISOString() : (formData.motohours_enabled ? new Date().toISOString() : null),
@@ -873,21 +869,6 @@ export default function AdminMachines() {
                         Limit musí být překročen v tolika po sobě jdoucích měřeních, aby se alarm aktivoval. 1 = alarm ihned při prvním překročení.
                     </p>
                   </div>
-                  <div>
-                    <Label htmlFor="idle_threshold_percent">Práh klidu stroje v trendu (%)</Label>
-                    <Input
-                        id="idle_threshold_percent"
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={formData.idle_threshold_percent ?? 10}
-                        onChange={(e) => setFormData({ ...formData, idle_threshold_percent: e.target.value })}
-                    />
-                    <p className="text-xs text-slate-500 mt-1">
-                        Stroj se bere jako stojící, když je zvolená veličina pod tímto % svého maxima ve zobrazeném období.
-                    </p>
-                  </div>
-                  <IdleSourceSelect formData={formData} setFormData={setFormData} />
                 </div>
                 <MotohoursSettings formData={formData} setFormData={setFormData} />
                 <RpmRangeSettings formData={formData} setFormData={setFormData} />
