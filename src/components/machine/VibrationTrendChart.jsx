@@ -11,6 +11,7 @@ import { format } from "date-fns";
 import TrendCompareSelect, { COMPARE_OPTIONS, COMPARE_COLORS } from "@/components/machine/TrendCompareSelect";
 import useTrendCompareData, { nearestValue } from "@/hooks/useTrendCompareData";
 import { worstPrediction } from "@/lib/trendPrediction";
+import { runningFlags, stoppedIntervals, IDLE_SOURCE_LABELS } from "@/lib/trendRunning";
 import TrendPredictionInfo from "@/components/machine/TrendPredictionInfo";
 
 // Metriky, pro které dává predikce smysl
@@ -95,7 +96,7 @@ const CUSTOM_TOOLTIP = ({ active, payload, label }) => {
 };
 
 // limits: { ab, bc, cd } — hodnoty limitů pro zobrazení v grafu (nepovinné)
-export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, onSelectRecord, selectedSensorDataId, limits, historyFrom, idleThresholdPercent = 10, machineId, compareSensors = [] }) {
+export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, onSelectRecord, selectedSensorDataId, limits, historyFrom, idleThresholdPercent = 10, idleSource = "velocity", machineId, compareSensors = [] }) {
   const metricDef = METRIC_DEFS[metricKey] || METRIC_DEFS.vel_xyz;
   const [yScaleMode, setYScaleMode] = useState("auto");
   const [rangeDays, setRangeDays] = useState(3); // null = vše, default = 3 dny
@@ -141,18 +142,17 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
   const cmpSeriesKey = cmpQueries.map(q => q.dataUpdatedAt).join(",") + activeCmps.map(c => c.sensorId + c.key).join(",");
 
   const allChartData = useMemo(() => {
-    const points = historyData.map(r => {
-      const point = { ts: r.ts, ts_unix: r.ts_unix, sensor_data_id: r.sensor_data_id };
+    // Chod stroje podle zvolené veličiny (rychlost / zrychlení) a prahu v % maxima období
+    const flags = runningFlags(historyData, idleSource, idleThresholdPercent);
+    const points = historyData.map((r, i) => {
+      const point = { ts: r.ts, ts_unix: r.ts_unix, sensor_data_id: r.sensor_data_id, __running: flags[i] };
       metricDef.lines.forEach(l => { point[l.key] = r[l.key]; });
       activeCmps.forEach((c, i) => { point[`__cmp${c.idx}`] = nearestValue(cmpQueries[i]?.data, r.ts_unix); });
       return point;
     });
     if (!runningOnly || isTemperature) return points;
-    // Skrytí měření ze stojícího stroje: všechny osy pod prahem (% maxima období)
-    const peak = (p) => Math.max(...metricDef.lines.map(l => p[l.key] ?? 0));
-    const threshold = Math.max(0, ...points.map(peak)) * (idleThresholdPercent / 100);
-    return points.filter(p => peak(p) > threshold);
-  }, [historyData, metricDef, runningOnly, isTemperature, idleThresholdPercent, cmpSeriesKey]);
+    return points.filter(p => p.__running);
+  }, [historyData, metricDef, runningOnly, isTemperature, idleThresholdPercent, idleSource, cmpSeriesKey]);
 
   // Aplikace zoomu
   const chartData = useMemo(() => {
@@ -160,6 +160,7 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
     const { left, right } = zoomedRange;
     return allChartData.slice(Math.min(left, right), Math.max(left, right) + 1);
   }, [allChartData, zoomedRange]);
+  const stoppedAreas = useMemo(() => stoppedIntervals(chartData), [chartData]);
 
   // Predikce dosažení limitu: přímka z měření za chodu za posledních až 90 dní
   const canPredict = PREDICT_METRICS.includes(metricKey) && (limits?.bc != null || limits?.cd != null);
@@ -173,8 +174,8 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
     staleTime: 600000,
   });
   const prediction = useMemo(
-    () => (predictOn && canPredict && !predictLoading ? worstPrediction(predictRows, metricDef.lines, limits, idleThresholdPercent) : null),
-    [predictOn, canPredict, predictLoading, predictRows, metricDef, limits, idleThresholdPercent]);
+    () => (predictOn && canPredict && !predictLoading ? worstPrediction(predictRows, metricDef.lines, limits, idleThresholdPercent, idleSource) : null),
+    [predictOn, canPredict, predictLoading, predictRows, metricDef, limits, idleThresholdPercent, idleSource]);
 
   // Data grafu doplněná o přímku trendu a její protažení k limitu
   const plotData = useMemo(() => {
@@ -324,7 +325,7 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
           {!isTemperature && (
             <button
               onClick={() => { setRunningOnly(v => !v); resetZoom(); }}
-              title={`Skrýt měření, kdy stroj stál (hodnoty pod ${idleThresholdPercent} % maxima období)`}
+              title={`Skrýt měření, kdy stroj stál (${IDLE_SOURCE_LABELS[idleSource]} pod ${idleThresholdPercent} % maxima období)`}
               className={`px-2 py-0.5 rounded border text-xs font-medium transition-colors whitespace-nowrap ${
                 runningOnly ? "bg-blue-600 text-white border-blue-600"
                 : "bg-white text-slate-500 border-slate-300 hover:border-blue-400 hover:text-blue-600"
@@ -424,6 +425,11 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
                   strokeWidth={1.5} strokeDasharray="4 2" dot={false} isAnimationActive={false} connectNulls />
               ))}
 
+              {/* Úseky, kdy stroj stál */}
+              {stoppedAreas.map((a, i) => (
+                <ReferenceArea key={`stop${i}`} x1={a.x1} x2={a.x2} fill="#94a3b8" fillOpacity={0.25} strokeOpacity={0} />
+              ))}
+
               {/* Limity dle normy */}
               {limits?.ab != null && (
                 <ReferenceLine y={limits.ab} stroke="#22c55e" strokeDasharray="5 3" strokeWidth={1.5}
@@ -489,6 +495,13 @@ export default function VibrationTrendChart({ sensorId, metricKey, sensorLabel, 
               ))}
             </LineChart>
           </ResponsiveContainer>
+        )}
+        {allChartData.length > 0 && !runningOnly && (
+          <div className="flex items-center gap-4 text-xs text-slate-500 mt-2 flex-wrap">
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm inline-block bg-slate-400/40 border border-slate-300" />Stroj stál</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm inline-block bg-white border border-slate-300" />Stroj jel</span>
+            <span className="text-slate-400">podle: {IDLE_SOURCE_LABELS[idleSource]}, práh {idleThresholdPercent} % maxima období</span>
+          </div>
         )}
         {predictOn && canPredict && (
           <TrendPredictionInfo prediction={prediction} loading={predictLoading} unit={metricKey.startsWith("vel") ? "mm/s" : "g"} />

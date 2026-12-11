@@ -91,7 +91,20 @@
     "idle_threshold_percent": {
       "type": "number",
       "default": 10,
-      "description": "Pr\u00e1h klidu stroje v % maxima obdob\u00ed \u2014 m\u011b\u0159en\u00ed pod touto hodnotou se v trendu skryj\u00ed p\u0159i volb\u011b 'Jen chod stroje'"
+      "description": "Pr\u00e1h klidu stroje v % maxima obdob\u00ed \u2014 m\u011b\u0159en\u00ed pod touto hodnotou se v trendu berou jako klid stroje"
+    },
+    "idle_source": {
+      "type": "string",
+      "enum": [
+        "velocity",
+        "acceleration"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "velocity",
+      "description": "Veli\u010dina pro ur\u010den\u00ed chodu stroje v trendu: velocity = rychlost vibrac\u00ed (nejvy\u0161\u0161\u00ed z os X, Y, Z), acceleration = zrychlen\u00ed osy Z"
     },
     "motohours_enabled": {
       "type": "boolean",

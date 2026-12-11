@@ -1,4 +1,5 @@
 // Predikce dosažení limitu normy z trendu statické hodnoty (stejný princip jako u nevývahy)
+import { runningFlags } from "@/lib/trendRunning";
 
 // Vážený medián: hodnoty od nejstarší po nejnovější, novější mají větší váhu
 function weightedMedian(values) {
@@ -40,14 +41,13 @@ export function predictTrend(points, limits, now) {
 const rank = (p) => (p.status === "exceeded" ? 1e9 : p.status === "rising" ? 1e6 - p.days_left : p.status === "stable" ? 1 : 0);
 
 // rows: data z trendu (ts_unix + hodnoty), lines: křivky metriky. Vrací predikci nejhorší křivky.
-export function worstPrediction(rows, lines, limits, idlePercent) {
+export function worstPrediction(rows, lines, limits, idlePercent, idleSource) {
   // Senzory ukládají místní čas jako UTC
   const now = Date.now() / 1000 - new Date().getTimezoneOffset() * 60;
   const valid = rows.filter((r) => r.ts_unix > 0 && r.ts_unix <= now + 3600);
   // Jen měření za chodu stroje
-  const peak = (r) => Math.max(...lines.map((l) => r[l.key] ?? 0));
-  const threshold = valid.reduce((m, r) => Math.max(m, peak(r)), 0) * (idlePercent / 100);
-  const running = valid.filter((r) => peak(r) > threshold);
+  const flags = runningFlags(valid, idleSource, idlePercent);
+  const running = valid.filter((_, i) => flags[i]);
   return lines
     .map((l) => ({
       ...predictTrend(running.filter((r) => r[l.key] != null).map((r) => ({ t: r.ts_unix, v: r[l.key] })), limits, now),
