@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { isServiceCaller } from '../../shared/access.ts';
 
 const DAY = 86400;
-const FIELDS = ['timestamp_unix', 'vel_rms_x_mm_s', 'vel_rms_y_mm_s', 'vel_rms_z_mm_s'];
+const FIELDS = ['timestamp_unix', 'vel_rms_x_mm_s', 'vel_rms_y_mm_s', 'vel_rms_z_mm_s', 'rms_z_g'];
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 const vel = (p) => Math.max(p.vel_rms_x_mm_s || 0, p.vel_rms_y_mm_s || 0, p.vel_rms_z_mm_s || 0);
 
@@ -21,7 +21,10 @@ async function loadPoints(db, sid, afterTs) {
 async function processMachine(db, m, recompute) {
   const fromTs = m.motohours_from ? Math.floor(Date.parse(m.motohours_from) / 1000) : 0;
   const lastTs = recompute ? fromTs : Math.max(fromTs, m.motohours_last_ts || 0);
-  const thr = m.motohours_threshold_mm_s ?? 0.3;
+  // Chod stroje podle rychlosti (mm/s, nejvyšší z os) nebo zrychlení osy Z (g)
+  const byAcc = m.motohours_source === 'acceleration';
+  const thr = byAcc ? (m.motohours_threshold_g ?? 0.1) : (m.motohours_threshold_mm_s ?? 0.3);
+  const level = (p) => (byAcc ? (p.rms_z_g || 0) : vel(p));
   if (recompute) await db.MachineRunDay.deleteMany({ machine_id: m.id });
 
   const asg = await db.VibrationSensorAssignment.filter({ machine_id: m.id }, null, 100);
@@ -43,7 +46,7 @@ async function processMachine(db, m, recompute) {
     const all = [...prev.reverse(), ...pts].map((p) => p.timestamp_unix);
     const gaps = all.slice(1).map((t, i) => t - all[i]).filter((g) => g > 60);
     const interval = median(gaps) || 600;
-    for (const p of pts) timeline.push({ ts: p.timestamp_unix, run: vel(p) > thr, interval });
+    for (const p of pts) timeline.push({ ts: p.timestamp_unix, run: level(p) > thr, interval });
   }
   timeline.sort((a, b) => a.ts - b.ts);
   for (const p of timeline) {

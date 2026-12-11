@@ -121,10 +121,28 @@
       "format": "date-time",
       "description": "Od kdy po\u010d\u00edtat motohodiny"
     },
+    "motohours_source": {
+      "type": "string",
+      "enum": [
+        "velocity",
+        "acceleration"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "velocity",
+      "description": "Veli\u010dina pro ur\u010den\u00ed chodu stroje p\u0159i po\u010d\u00edt\u00e1n\u00ed motohodin: velocity = rychlost vibrac\u00ed (nejvy\u0161\u0161\u00ed z os X, Y, Z), acceleration = zrychlen\u00ed osy Z"
+    },
     "motohours_threshold_mm_s": {
       "type": "number",
       "default": 0.3,
       "description": "Pr\u00e1h chodu stroje (rychlost vibrac\u00ed mm/s)"
+    },
+    "motohours_threshold_g": {
+      "type": "number",
+      "default": 0.1,
+      "description": "Pr\u00e1h chodu stroje p\u0159i ur\u010dov\u00e1n\u00ed podle zrychlen\u00ed (zrychlen\u00ed osy Z, g)"
     },
     "motohours_accumulated": {
       "type": "number",

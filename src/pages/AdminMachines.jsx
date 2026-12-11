@@ -179,7 +179,7 @@ export default function AdminMachines() {
     mutationFn: ({ id, data }) => base44.entities.Machine.update(id, data),
     onSuccess: async (updatedMachine, variables) => {
       const oldMachine = machines.find(m => m.id === variables.id);
-      const mhKeys = ["motohours_enabled", "motohours_from", "motohours_threshold_mm_s"];
+      const mhKeys = ["motohours_enabled", "motohours_from", "motohours_threshold_mm_s", "motohours_source", "motohours_threshold_g"];
       if (updatedMachine.motohours_enabled && mhKeys.some(k => oldMachine?.[k] !== updatedMachine[k])) {
         base44.functions.invoke("updateMotohours", { machine_id: updatedMachine.id, recompute: true })
           .then(() => queryClient.invalidateQueries({ queryKey: ["machines"] }));
@@ -279,6 +279,8 @@ export default function AdminMachines() {
         motohours_initial: machine.motohours_initial ?? 0,
         motohours_from: machine.motohours_from ? format(new Date(machine.motohours_from), "yyyy-MM-dd'T'HH:mm") : "",
         motohours_threshold_mm_s: machine.motohours_threshold_mm_s ?? 0.3,
+        motohours_source: machine.motohours_source || "velocity",
+        motohours_threshold_g: machine.motohours_threshold_g ?? 0.1,
         unbalance_enabled: machine.unbalance_enabled || false,
         unbalance_threshold_mm_s: machine.unbalance_threshold_mm_s ?? 2.8,
         unbalance_trend_alarm_days: machine.unbalance_trend_alarm_days ?? 3,
@@ -354,6 +356,8 @@ export default function AdminMachines() {
       motohours_initial: Math.max(0, parseFloat(formData.motohours_initial) || 0),
       motohours_from: formData.motohours_from ? new Date(formData.motohours_from).toISOString() : (formData.motohours_enabled ? new Date().toISOString() : null),
       motohours_threshold_mm_s: Math.max(0, parseFloat(formData.motohours_threshold_mm_s) || 0.3),
+      motohours_source: formData.motohours_source || "velocity",
+      motohours_threshold_g: Math.max(0, parseFloat(formData.motohours_threshold_g) || 0.1),
       unbalance_enabled: !!formData.unbalance_enabled,
       unbalance_threshold_mm_s: Math.max(0.01, parseFloat(formData.unbalance_threshold_mm_s) || 2.8),
       unbalance_trend_alarm_days: Math.max(0, parseInt(formData.unbalance_trend_alarm_days ?? 3, 10) || 0),
