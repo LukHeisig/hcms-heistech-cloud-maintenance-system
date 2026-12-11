@@ -1,6 +1,7 @@
 import { base44 } from "@/api/base44Client";
 import { moduleData } from "@/lib/moduleData";
 import { axisDirection } from "@/lib/sensorOrientation";
+import { runLevel, runThreshold } from "@/lib/machineRunState";
 
 const BANDS = ["A", "B", "C", "D"];
 export const BAND_LABEL = { A: "OK", B: "OK", C: "UPOZORNĚNÍ", D: "VÝSTRAHA" };
@@ -44,8 +45,8 @@ export async function buildReport({ machine, points, from, to }) {
       }
     }
     // Aktuální hodnoty = poslední měření za chodu stroje (jinak poslední měření); podle nich se klasifikuje pásmo
-    const runThr = machine?.motohours_threshold_mm_s ?? 0.3;
-    const cur = rows.filter((r) => vmax(r) >= runThr).pop() || rows[rows.length - 1] || null;
+    const runThr = runThreshold(machine);
+    const cur = rows.filter((r) => runLevel(machine, r) >= runThr).pop() || rows[rows.length - 1] || null;
     const velCur = cur ? vmax(cur) : null;
     const accCur = cur?.oa_acc_z ?? null;
     // Trend ze všech měření včetně odstávek stroje (max. ~400 bodů na graf)
