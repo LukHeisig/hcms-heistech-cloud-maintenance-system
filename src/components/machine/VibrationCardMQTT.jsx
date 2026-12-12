@@ -866,12 +866,7 @@ export default function VibrationCardMQTT({ machine, enablePredictive, canConfig
   );
   const { data: assignedBearings = [] } = useQuery({
     queryKey: ["assignedBearings", assignedBearingIds.join(",")],
-    queryFn: async () => {
-      const out = await Promise.all(
-        assignedBearingIds.map(id => throttled(() => base44.entities.BearingType.filter({ id })).then(r => r[0]).catch(() => null))
-      );
-      return out.filter(Boolean);
-    },
+    queryFn: () => throttled(() => base44.entities.BearingType.filter({ id: { $in: assignedBearingIds } })),
     enabled: assignedBearingIds.length > 0,
     staleTime: 300000,
   });
