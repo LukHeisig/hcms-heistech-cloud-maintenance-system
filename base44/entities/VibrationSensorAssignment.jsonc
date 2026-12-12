@@ -23,6 +23,10 @@
     "bearing_id": {
       "type": "string"
     },
+    "bearing_id_2": {
+      "type": "string",
+      "description": "ID druh\u00e9ho lo\u017eiska na tomto m\u011b\u0159ic\u00edm m\u00edst\u011b (jen pro zobrazen\u00ed defektn\u00edch frekvenc\u00ed ve spektru)"
+    },
     "bearing_defect_enabled": {
       "type": "boolean",
       "default": false,

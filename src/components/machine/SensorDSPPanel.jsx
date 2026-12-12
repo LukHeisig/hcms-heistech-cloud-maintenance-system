@@ -15,6 +15,7 @@ import VibrationAIAnalysis, { LimitEvaluationPanel } from "@/components/machine/
 import { detectRpmFromSpectrum } from "@/lib/rpmBand";
 import { renderBearingBands } from "@/components/machine/bearingBands";
 import BearingDefectTrend from "@/components/machine/BearingDefectTrend";
+import BearingFreqToggles from "@/components/machine/BearingFreqToggles";
 
 // Barvy ložiskových frekvencí
 const BEARING_FREQ_COLORS = {
@@ -52,6 +53,13 @@ function getBearingCoefs(b) {
 }
 
 
+
+// Defektní frekvence ložiska (Hz) při daných otáčkách
+function freqLinesFor(b, rpm) {
+  const c = getBearingCoefs(b);
+  const fr = rpm / 60;
+  return { BPFO: +(c.bpfo * fr).toFixed(2), BPFI: +(c.bpfi * fr).toFixed(2), BSF: +(c.bsf * fr).toFixed(2), FTF: +(c.ftf * fr).toFixed(2) };
+}
 
 // Panel pro nastavení ložiskových překryvů
 function BearingOverlayPanel({ bearing, specVel, freqRes, rpmRange, rpm, onRpmChange, visibleFreqs, onToggleFreq, showHarmonics, onToggleHarmonics, bearingHarmonics, onToggleBearingHarmonics }) {
@@ -243,7 +251,8 @@ function RotationalFreqPanel({ specVel, freqRes, rpmRange, rpm, onRpmChange, sho
 // Pomocník pro generování ReferenceLine překryvů v grafu — volá se jako funkce,
 // protože recharts nevykresluje ReferenceLine zabalené v custom komponentě.
 // harmonics = true → vykreslí max 3 peaky (1X–3X) každé defektní frekvence
-function renderBearingRefLines(freqLines, visibleFreqs, harmonics = false) {
+// tag = popis ložiska v popisku čáry, second = druhé ložisko (čerchovaně, popisek vlevo)
+function renderBearingRefLines(freqLines, visibleFreqs, harmonics = false, tag = "", second = false) {
   if (!freqLines) return null;
   const maxN = harmonics ? 3 : 1;
   return Object.entries(freqLines)
@@ -251,13 +260,13 @@ function renderBearingRefLines(freqLines, visibleFreqs, harmonics = false) {
     .flatMap(([name, hz]) =>
       Array.from({ length: maxN }, (_, i) => i + 1).map(n => (
         <ReferenceLine
-          key={`${name}-${n}`}
+          key={`${tag}${name}-${n}`}
           x={+(n * hz).toFixed(2)}
           stroke={BEARING_FREQ_COLORS[name]}
           strokeWidth={n === 1 ? 1.5 : 1}
           strokeOpacity={n === 1 ? 1 : 0.6}
-          strokeDasharray={n === 1 ? "4 2" : "2 3"}
-          label={{ value: n === 1 ? name : `${name} ${n}X`, position: "insideTopRight", fontSize: 9, fill: BEARING_FREQ_COLORS[name], fontWeight: "bold" }}
+          strokeDasharray={second ? "8 3 2 3" : n === 1 ? "4 2" : "2 3"}
+          label={{ value: `${n === 1 ? name : `${name} ${n}X`}${tag ? ` · ${tag}` : ""}`, position: second ? "insideTopLeft" : "insideTopRight", fontSize: 9, fill: BEARING_FREQ_COLORS[name], fontWeight: "bold" }}
         />
       ))
     );
@@ -266,7 +275,7 @@ function renderBearingRefLines(freqLines, visibleFreqs, harmonics = false) {
 export default function SensorDSPPanel({
   sensorId, initialRecordId,
   velStandard, accStandard, tempStandard, temperature,
-  machineName, measurementPoint, bearing, historyFrom, rpmRange,
+  machineName, measurementPoint, bearing, bearing2, historyFrom, rpmRange,
   machineId, bearingDefect
 }) {
   const { data: records = [], isLoading } = useQuery({
@@ -338,6 +347,7 @@ export default function SensorDSPPanel({
   const [fsShowHarmonics, setFsShowHarmonics] = useState(true);
   const [fsVisibleFreqs, setFsVisibleFreqs] = useState({ BPFO: false, BPFI: false, BSF: false, FTF: false });
   const [fsBearingHarmonics, setFsBearingHarmonics] = useState(false);
+  const [fsVisibleFreqs2, setFsVisibleFreqs2] = useState({});
   // Harmonic cursor
   const [hcMode, setHcMode] = useState(false); // harmonic cursor enabled
   const [hcFreq, setHcFreq] = useState(null);  // pinned base frequency (null = follow mouse)
@@ -352,6 +362,7 @@ export default function SensorDSPPanel({
     setFsRpm(bearingRpm);
     setFsShowHarmonics(showHarmonics);
     setFsVisibleFreqs({ ...visibleFreqs });
+    setFsVisibleFreqs2({ ...visibleFreqs2 });
     setFsBearingHarmonics(bearingHarmonics);
     setHcMode(false);
     setHcFreq(null);
@@ -375,6 +386,9 @@ export default function SensorDSPPanel({
   const [showHarmonics, setShowHarmonics] = useState(false);
   const [bearingHarmonics, setBearingHarmonics] = useState(false);
   const handleToggleFreq = (name) => setVisibleFreqs(prev => ({ ...prev, [name]: !prev[name] }));
+  // Druhé ložisko na měřicím místě: vlastní přepínače, čáry odlišené stylem a popiskem
+  const [visibleFreqs2, setVisibleFreqs2] = useState({});
+  const bearingTag = bearing2 ? bearing?.designation : "";
 
   const dsp = useMemo(() => {
     if (!activeFFT) return null;
@@ -444,6 +458,9 @@ export default function SensorDSPPanel({
     return detectRpmFromSpectrum(dsp.specVel, dsp.freqRes, rpmRange);
   }, [dsp, rpmRange]);
   const effectiveRpm = bearingRpm ?? autoRpmFromSpec ?? null;
+  const bearingFreqLines2 = useMemo(
+    () => (bearing2 && dsp ? freqLinesFor(bearing2, effectiveRpm ?? 1500) : null),
+    [bearing2, dsp, effectiveRpm]);
   const fr = effectiveRpm ? effectiveRpm / 60 : null;
   const rotRefLines = useMemo(() => {
     if (!fr) return [];
@@ -516,6 +533,15 @@ export default function SensorDSPPanel({
               onToggleHarmonics={() => setShowHarmonics(v => !v)}
               bearingHarmonics={bearingHarmonics}
               onToggleBearingHarmonics={() => setBearingHarmonics(v => !v)}
+            />
+          )}
+          {bearingFreqLines2 && (
+            <BearingFreqToggles
+              title={`2. ložisko ${bearing2.designation}`}
+              freqs={bearingFreqLines2}
+              visible={visibleFreqs2}
+              onToggle={(name) => setVisibleFreqs2(prev => ({ ...prev, [name]: !prev[name] }))}
+              colors={BEARING_FREQ_COLORS}
             />
           )}
           {!bearing && (
@@ -591,7 +617,7 @@ export default function SensorDSPPanel({
                     <Tooltip />
                     <Line type="monotone" dataKey="amp" stroke="#10b981" dot={false} isAnimationActive={false} />
                     {zoomStates.acc.refAreaLeft && zoomStates.acc.refAreaRight && <ReferenceArea x1={zoomStates.acc.refAreaLeft} x2={zoomStates.acc.refAreaRight} strokeOpacity={0.3} />}
-                    {renderBearingRefLines(bearingFreqLines, visibleFreqs, bearingHarmonics)}
+                    {renderBearingRefLines(bearingFreqLines, visibleFreqs, bearingHarmonics, bearingTag)}{renderBearingRefLines(bearingFreqLines2, visibleFreqs2, bearingHarmonics, bearing2?.designation, true)}
                   </LineChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -627,7 +653,7 @@ export default function SensorDSPPanel({
                     <Line type="monotone" dataKey="y" stroke="#10b981" dot={false} isAnimationActive={false} name="Osa Y" />
                     <Line type="monotone" dataKey="z" stroke="#f59e0b" dot={false} isAnimationActive={false} name="Osa Z" />
                     {zoomStates.vel.refAreaLeft && zoomStates.vel.refAreaRight && <ReferenceArea x1={zoomStates.vel.refAreaLeft} x2={zoomStates.vel.refAreaRight} strokeOpacity={0.3} />}
-                    {renderBearingRefLines(bearingFreqLines, visibleFreqs, bearingHarmonics)}
+                    {renderBearingRefLines(bearingFreqLines, visibleFreqs, bearingHarmonics, bearingTag)}{renderBearingRefLines(bearingFreqLines2, visibleFreqs2, bearingHarmonics, bearing2?.designation, true)}
                     {rotRefLines.map(({ n, hz }) => (
                       <ReferenceLine key={`rot-${n}`} x={hz} stroke="#6366f1" strokeWidth={n === 1 ? 2 : 1}
                         strokeDasharray={n === 1 ? "none" : "3 2"}
@@ -666,7 +692,7 @@ export default function SensorDSPPanel({
                     <Line type="monotone" dataKey="amp" stroke="#f97316" dot={false} isAnimationActive={false} name="Amplituda" />
                     {zoomStates.env.refAreaLeft && zoomStates.env.refAreaRight && <ReferenceArea x1={zoomStates.env.refAreaLeft} x2={zoomStates.env.refAreaRight} strokeOpacity={0.3} />}
                     {renderBearingBands(bearingFreqLines, visibleFreqs, bearingDefect, dsp.freqRes, dsp.specEnvZ.length * dsp.freqRes)}
-                    {renderBearingRefLines(bearingFreqLines, visibleFreqs, bearingHarmonics)}
+                    {renderBearingRefLines(bearingFreqLines, visibleFreqs, bearingHarmonics, bearingTag)}{renderBearingRefLines(bearingFreqLines2, visibleFreqs2, bearingHarmonics, bearing2?.designation, true)}
                     {rotRefLines.map(({ n, hz }) => (
                       <ReferenceLine key={`rot-env-${n}`} x={hz} stroke="#6366f1" strokeWidth={n === 1 ? 2 : 1}
                         strokeDasharray={n === 1 ? "none" : "3 2"}
@@ -699,6 +725,8 @@ export default function SensorDSPPanel({
                 FTF:  +(coefs.ftf  * fr2).toFixed(2),
               };
             })() : null;
+
+            const fsBearingFreqLines2 = bearing2 && fsEffectiveRpm ? freqLinesFor(bearing2, fsEffectiveRpm) : null;
 
             const isFreqChart = fullscreenChart !== 'raw';
             const xKey = fullscreenChart === 'raw' ? 't' : 'f';
@@ -805,6 +833,16 @@ export default function SensorDSPPanel({
                             {fsBearingHarmonics ? 'Harmonické 3X ✓' : '+ Harmonické (3X)'}
                           </button>
                         </div>
+                      )}
+
+                      {fsBearingFreqLines2 && (
+                        <BearingFreqToggles
+                          title={`2. ložisko ${bearing2.designation}`}
+                          freqs={fsBearingFreqLines2}
+                          visible={fsVisibleFreqs2}
+                          onToggle={(name) => setFsVisibleFreqs2(prev => ({ ...prev, [name]: !prev[name] }))}
+                          colors={BEARING_FREQ_COLORS}
+                        />
                       )}
 
                       {/* Harmonic cursor */}
@@ -932,7 +970,7 @@ export default function SensorDSPPanel({
                           <Tooltip formatter={(v, n) => [v?.toFixed ? v.toFixed(4) : v, n]} labelFormatter={v => `${v} Hz`} />
                           <Line type="monotone" dataKey="amp" stroke="#10b981" dot={false} isAnimationActive={false} name="Zrychlení Z [g]" />
                           {!hcMode && fsZoom.refAreaLeft && fsZoom.refAreaRight && <ReferenceArea x1={fsZoom.refAreaLeft} x2={fsZoom.refAreaRight} strokeOpacity={0.3} fill="#6366f1" fillOpacity={0.1} />}
-                          {renderBearingRefLines(fsBearingFreqLines, fsVisibleFreqs, fsBearingHarmonics)}
+                          {renderBearingRefLines(fsBearingFreqLines, fsVisibleFreqs, fsBearingHarmonics, bearingTag)}{renderBearingRefLines(fsBearingFreqLines2, fsVisibleFreqs2, fsBearingHarmonics, bearing2?.designation, true)}
                           {fsRotLines.map(({ n, hz }) => (
                             <ReferenceLine key={`fs-rot-acc-${n}`} x={hz} stroke="#6366f1" strokeWidth={n === 1 ? 2 : 1}
                               strokeDasharray={n === 1 ? "none" : "3 2"}
@@ -951,7 +989,7 @@ export default function SensorDSPPanel({
                           <Line type="monotone" dataKey="y" stroke="#10b981" dot={false} isAnimationActive={false} name="Osa Y [mm/s RMS]" />
                           <Line type="monotone" dataKey="z" stroke="#f59e0b" dot={false} isAnimationActive={false} name="Osa Z [mm/s RMS]" />
                           {!hcMode && fsZoom.refAreaLeft && fsZoom.refAreaRight && <ReferenceArea x1={fsZoom.refAreaLeft} x2={fsZoom.refAreaRight} strokeOpacity={0.3} fill="#6366f1" fillOpacity={0.1} />}
-                          {renderBearingRefLines(fsBearingFreqLines, fsVisibleFreqs, fsBearingHarmonics)}
+                          {renderBearingRefLines(fsBearingFreqLines, fsVisibleFreqs, fsBearingHarmonics, bearingTag)}{renderBearingRefLines(fsBearingFreqLines2, fsVisibleFreqs2, fsBearingHarmonics, bearing2?.designation, true)}
                           {fsRotLines.map(({ n, hz }) => (
                             <ReferenceLine key={`fs-rot-vel-${n}`} x={hz} stroke="#6366f1" strokeWidth={n === 1 ? 2 : 1}
                               strokeDasharray={n === 1 ? "none" : "3 2"}
@@ -968,7 +1006,7 @@ export default function SensorDSPPanel({
                           <Line type="monotone" dataKey="amp" stroke="#f97316" dot={false} isAnimationActive={false} name="Obálka Z [g]" />
                           {renderBearingBands(fsBearingFreqLines, fsVisibleFreqs, bearingDefect, dsp.freqRes, dsp.specEnvZ.length * dsp.freqRes)}
                           {!hcMode && fsZoom.refAreaLeft && fsZoom.refAreaRight && <ReferenceArea x1={fsZoom.refAreaLeft} x2={fsZoom.refAreaRight} strokeOpacity={0.3} fill="#6366f1" fillOpacity={0.1} />}
-                          {renderBearingRefLines(fsBearingFreqLines, fsVisibleFreqs, fsBearingHarmonics)}
+                          {renderBearingRefLines(fsBearingFreqLines, fsVisibleFreqs, fsBearingHarmonics, bearingTag)}{renderBearingRefLines(fsBearingFreqLines2, fsVisibleFreqs2, fsBearingHarmonics, bearing2?.designation, true)}
                           {fsRotLines.map(({ n, hz }) => (
                             <ReferenceLine key={`fs-rot-env-${n}`} x={hz} stroke="#6366f1" strokeWidth={n === 1 ? 2 : 1}
                               strokeDasharray={n === 1 ? "none" : "3 2"}

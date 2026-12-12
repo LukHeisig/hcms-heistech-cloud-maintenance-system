@@ -189,6 +189,7 @@ function AssignSensorDialog({ open, onClose, rowIndex, rowLabel, currentAssignme
   const [selectedAccStandard, setSelectedAccStandard] = useState(current.accStandardId || "");
   const [selectedTempStandard, setSelectedTempStandard] = useState(current.tempStandardId || "");
   const [selectedBearing, setSelectedBearing] = useState(current.bearingId || "");
+  const [selectedBearing2, setSelectedBearing2] = useState(current.bearingId2 || "");
   const [orientation, setOrientation] = useState(normalizeOrientation(current.orientation));
   const [scanningPhoto, setScanningPhoto] = useState(false);
   const [scanError, setScanError] = useState(null);
@@ -244,6 +245,7 @@ Vrať POUZE samotné ID senzoru bez jakéhokoliv jiného textu. Pokud ID nenajde
       setSelectedAccStandard(current.accStandardId || "");
       setSelectedTempStandard(current.tempStandardId || "");
       setSelectedBearing(current.bearingId || "");
+      setSelectedBearing2(current.bearingId2 || "");
       setOrientation(normalizeOrientation(current.orientation));
       setBearingSearchInput("");
       setBearingSearchResult(null);
@@ -496,7 +498,8 @@ Vrať POUZE samotné ID senzoru bez jakéhokoliv jiného textu. Pokud ID nenajde
       velStandardId: selectedVelStandard || null,
       accStandardId: selectedAccStandard || null,
       tempStandardId: selectedTempStandard || null,
-      bearingId: selectedBearing || null,
+      bearingId: selectedBearing || selectedBearing2 || null,
+      bearingId2: selectedBearing && selectedBearing2 && selectedBearing2 !== selectedBearing ? selectedBearing2 : null,
       orientation,
     });
     onClose();
@@ -649,6 +652,10 @@ Vrať POUZE samotné ID senzoru bez jakéhokoliv jiného textu. Pokud ID nenajde
             </label>
 
             <BearingPicker value={selectedBearing} onChange={setSelectedBearing} />
+            <label className="text-xs font-semibold text-orange-600 uppercase tracking-wide block mt-3 mb-1.5">
+              2. ložisko <span className="normal-case font-normal text-slate-500">(volitelné, jen pro zobrazení frekvencí ve spektru)</span>
+            </label>
+            <BearingPicker value={selectedBearing2} onChange={setSelectedBearing2} />
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -814,6 +821,7 @@ export default function VibrationCardMQTT({ machine, enablePredictive, canConfig
         accStandardId: rec.acc_standard_id || null,
         tempStandardId: rec.temp_standard_id || null,
         bearingId: rec.bearing_id || null,
+        bearingId2: rec.bearing_id_2 || null,
         bearingDefectEnabled: !!rec.bearing_defect_enabled,
         orientation: rec.orientation || null,
         _dbId: rec.id,
@@ -841,6 +849,7 @@ export default function VibrationCardMQTT({ machine, enablePredictive, canConfig
       acc_standard_id: assignment.accStandardId || null,
       temp_standard_id: assignment.tempStandardId || null,
       bearing_id: assignment.bearingId || null,
+      bearing_id_2: assignment.bearingId2 || null,
       orientation: normalizeOrientation(assignment.orientation),
     };
     if (existing?._dbId) {
@@ -861,7 +870,7 @@ export default function VibrationCardMQTT({ machine, enablePredictive, canConfig
 
   // Načteme pouze ložiska skutečně přiřazená k tomuto stroji (podle ID) — databáze ložisek je velká
   const assignedBearingIds = useMemo(
-    () => [...new Set(dbAssignments.map(a => a.bearing_id).filter(Boolean))],
+    () => [...new Set(dbAssignments.flatMap(a => [a.bearing_id, a.bearing_id_2]).filter(Boolean))],
     [dbAssignments]
   );
   const { data: assignedBearings = [] } = useQuery({
@@ -1359,7 +1368,10 @@ export default function VibrationCardMQTT({ machine, enablePredictive, canConfig
                      {accStd && <span className="text-[9px] bg-green-50 text-green-700 border border-green-200 rounded px-1">{accStd.name}</span>}
                      {tempStd && <span className="text-[9px] bg-purple-50 text-purple-700 border border-purple-200 rounded px-1">{tempStd.name}</span>}
                      {assignment.bearingId && bearingsById[assignment.bearingId] && (
-                       <BearingFreqBadge bearing={bearingsById[assignment.bearingId]} />
+                       <>
+                         <BearingFreqBadge bearing={bearingsById[assignment.bearingId]} />
+                         {bearingsById[assignment.bearingId2] && <BearingFreqBadge bearing={bearingsById[assignment.bearingId2]} />}
+                       </>
                      )}
                     </div>
                     </div>
@@ -1612,6 +1624,7 @@ export default function VibrationCardMQTT({ machine, enablePredictive, canConfig
                 accStandard={standardsById[rowAssignments[activeRowIdx]?.accStandardId]}
                 tempStandard={standardsById[rowAssignments[activeRowIdx]?.tempStandardId]}
                 bearing={bearingsById[rowAssignments[activeRowIdx]?.bearingId]}
+                bearing2={bearingsById[rowAssignments[activeRowIdx]?.bearingId2]}
                 temperature={getSensorById(activeSensorId)?.last_temperature}
                 machineName={machine?.name}
                 historyFrom={machine?.vibration_history_from}
