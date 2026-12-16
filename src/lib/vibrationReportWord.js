@@ -1,10 +1,11 @@
 // Export zprávy z měření vibrací do Wordu (.doc, webový archiv s vloženými obrázky)
 import { BAND_LABEL } from "@/lib/vibrationReport";
+import { reportChartGroups } from "@/lib/reportCharts";
 
 const LOGO = "https://media.base44.com/images/public/68f9f91f76faef5f76f2ef4a/38f0a76ec_logo.png";
 const BAND_COLOR = { A: "#16a34a", B: "#16a34a", C: "#eab308", D: "#dc2626" };
 const TREND = { up: "↑ roste", down: "↓ klesá", stable: "→ ustálený" };
-const AXIS_COLOR = { x: "#2563eb", y: "#f97316", z: "#16a34a" };
+
 
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const text = (s) => esc(s).replace(/\n/g, "<br>");
@@ -44,7 +45,6 @@ async function loadLogo() {
 }
 
 export async function exportReportToWord({ machine, meta, data, container }) {
-  const chartPoints = data.points.filter((p) => p.chart.length);
   const svgs = [...container.querySelectorAll("svg.recharts-surface")].filter((s) => s.width.baseVal.value >= 100);
   const images = [await loadLogo().catch(() => null), ...(await Promise.all(svgs.map(svgToPng)))];
   const imgTag = (i) => images[i] ? `<img src="img${i}.png" width="${images[i].w}" height="${images[i].h}">` : "";
@@ -54,11 +54,15 @@ export async function exportReportToWord({ machine, meta, data, container }) {
   const info = (label, value) => `<td style="background:#f1f5f9;padding:4pt"><span style="color:#64748b;font-size:8pt">${label}</span><br><b>${esc(value)}</b></td>`;
   const fftPoints = data.points.filter((p) => p.fft);
 
-  const charts = chartPoints.map((p, i) => `<td width="50%" valign="top" style="padding-bottom:8pt">
-    <p style="font-size:8pt;margin:0"><b>Trend rychlosti vibrací – ${esc(p.label)} [mm/s]</b></p>${imgTag(i + 1)}
-    <p style="font-size:7pt;margin:0">${["x", "y", "z"].map((k) => `<span style="color:${AXIS_COLOR[k]}">■ ${esc(p.axisNames?.[k] || k.toUpperCase())}</span>`).join(" &nbsp; ")}</p></td>`);
+  // Grafy jsou v náhledu ve stejném pořadí jako ve skupinách (rychlost, zrychlení, teplota)
+  let imgIdx = 0;
   const chartRows = [];
-  for (let i = 0; i < charts.length; i += 2) chartRows.push(`<tr>${charts[i]}${charts[i + 1] || "<td></td>"}</tr>`);
+  for (const group of reportChartGroups(data.points)) {
+    const charts = group.map((c) => `<td width="50%" valign="top" style="padding-bottom:8pt">
+    <p style="font-size:8pt;margin:0"><b>${esc(c.title)}</b></p>${imgTag(++imgIdx)}
+    <p style="font-size:7pt;margin:0">${c.lines.map((l) => `<span style="color:${l.color}">■ ${esc(l.name)}</span>`).join(" &nbsp; ")}</p></td>`);
+    for (let i = 0; i < charts.length; i += 2) chartRows.push(`<tr>${charts[i]}${charts[i + 1] || "<td></td>"}</tr>`);
+  }
 
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
 <head><meta charset="utf-8"><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->

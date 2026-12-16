@@ -3,6 +3,7 @@ import { Textarea } from "@/components/ui/textarea";
 import ReportPointsTable from "./ReportPointsTable";
 import ReportTrendChart from "./ReportTrendChart";
 import { BAND_LABEL } from "@/lib/vibrationReport";
+import { reportChartGroups } from "@/lib/reportCharts";
 
 const STATUS_CLS = { A: "bg-green-600", B: "bg-green-600", C: "bg-yellow-500", D: "bg-red-600" };
 const fmt = (d) => d.split("-").reverse().join(".");
@@ -44,7 +45,9 @@ export default function ReportPreview({ machine, meta, data, onChange, readOnly 
       <H>03 DOPORUČENÍ</H>{edit("recommendation")}
 
       <H>04 TRENDY</H>
-      <div className="grid grid-cols-2 gap-3">{data.points.filter((p) => p.chart.length).map((p) => <ReportTrendChart key={p.sensorId} point={p} />)}</div>
+      {reportChartGroups(data.points).map((group, gi) => (
+        <div key={gi} className="grid grid-cols-2 gap-3 mb-3">{group.map((c) => <ReportTrendChart key={c.point.sensorId} chart={c} />)}</div>
+      ))}
 
       {data.points.some((p) => p.fft) && <>
         <H>05 HODNOCENÍ FFT SPEKTER</H>

@@ -28,7 +28,7 @@ function trendOf(values) {
   return "stable";
 }
 
-// points: [{ label, sensorId, velStd, accStd, bearing, orientation }]
+// points: [{ label, sensorId, velStd, accStd, tempStd, bearing, orientation }]
 export async function buildReport({ machine, points, from, to }) {
   const fromSec = new Date(from + "T00:00:00Z").getTime() / 1000;
   const toSec = new Date(to + "T23:59:59Z").getTime() / 1000;
@@ -54,7 +54,13 @@ export async function buildReport({ machine, points, from, to }) {
     const chart = [];
     for (let i = 0; i < rows.length; i += step) {
       const e = { d: new Date(rows[i].ts_unix * 1000).toISOString().slice(5, 10).split("-").reverse().join(".") };
-      for (const k of ["x", "y", "z"]) e[k] = Math.round(Math.max(...rows.slice(i, i + step).map((r) => r[`vel_rms_${k}_mm_s`] || 0)) * 100) / 100;
+      const part = rows.slice(i, i + step);
+      for (const k of ["x", "y", "z"]) e[k] = Math.round(Math.max(...part.map((r) => r[`vel_rms_${k}_mm_s`] || 0)) * 100) / 100;
+      // Zrychlení osy Z [g] a teplota [°C]
+      const acc = max(part.map((r) => r.oa_acc_z).filter((v) => v != null));
+      const temp = max(part.map((r) => r.temperature).filter((v) => v != null));
+      e.a = acc == null ? null : Math.round(acc * 1000) / 1000;
+      e.t = temp == null ? null : Math.round(temp * 10) / 10;
       chart.push(e);
     }
     const axisNames = Object.fromEntries(["x", "y", "z"].map((k) => [k, `${k.toUpperCase()} (${axisDirection(`vel_${k}`, p.orientation) || "?"})`]));
@@ -72,6 +78,8 @@ export async function buildReport({ machine, points, from, to }) {
       bearingBand: band(accCur, a.acc_limit_ab, a.acc_limit_bc, a.acc_limit_cd),
       trend: trendOf(rows.map(vmax)),
       limits: { ab: s.limit_ab, bc: s.limit_bc, cd: s.limit_cd },
+      accLimits: { ab: a.acc_limit_ab, bc: a.acc_limit_bc, cd: a.acc_limit_cd },
+      tempLimits: { ab: p.tempStd?.temp_limit_ab, bc: p.tempStd?.temp_limit_bc, cd: p.tempStd?.temp_limit_cd },
       standardName: s.name || null,
       axisNames,
       chart,

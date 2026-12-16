@@ -1162,7 +1162,7 @@ export default function VibrationCardMQTT({ machine, enablePredictive, canConfig
               </>}
               {showReport && <VibrationReportDialog open onClose={() => setShowReport(false)} machine={machine}
                 points={exportPoints.map((p) => { const a = rowAssignments[p.idx] || {}; return { ...p,
-                  velStd: standardsById[a.velStandardId], accStd: standardsById[a.accStandardId],
+                  velStd: standardsById[a.velStandardId], accStd: standardsById[a.accStandardId], tempStd: standardsById[a.tempStandardId],
                   orientation: effectiveOrientation(machine, a.orientation) }; })} />}
               {showExport && <VibrationExportDialog open onClose={() => setShowExport(false)} machineName={machine?.name} points={exportPoints} />}
               <Badge variant="outline" className="text-xs hidden sm:inline-flex">{schemaRows.length} míst</Badge>
