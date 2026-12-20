@@ -117,7 +117,7 @@ export default function DSPVisualization() {
         for (let i = 0; i < rawZ.length; i += step) {
           rawChart.push({
             t: Number((i * (1/fs)*1000).toFixed(1)),
-            z: rawZ[i] / 9.80665 // m/s² → g
+            z: rawZ[i] // signál je uložen v g
           });
         }
       }
@@ -132,9 +132,9 @@ export default function DSPVisualization() {
       const envZ = activeFFT.env_z_json ? JSON.parse(activeFFT.env_z_json) : [];
 
       // Spektrum zrychlení je v DB uloženo v m/s² — pro zobrazení převádíme na g
-      const specAccZ = accZ.map((amp, i) => ({ f: Number((i * freqRes).toFixed(1)), amp: amp / 9.80665 }));
+      const specAccZ = accZ.map((amp, i) => ({ f: Number((i * freqRes).toFixed(1)), amp }));
       // Spektrum obálky je v DB uloženo v m/s² — pro zobrazení převádíme na g
-      const specEnvZ = envZ.map((amp, i) => ({ f: Number((i * freqRes).toFixed(1)), amp: amp / 9.80665 }));
+      const specEnvZ = envZ.map((amp, i) => ({ f: Number((i * freqRes).toFixed(1)), amp }));
       
       // Rychlostní spektrum je v DB v peak amplitudách — zobrazujeme v RMS (÷ √2)
       const SQRT2 = Math.SQRT2;

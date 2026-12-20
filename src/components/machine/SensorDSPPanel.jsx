@@ -412,9 +412,9 @@ export default function SensorDSPPanel({
       const envZ = activeFFT.env_z_json ? JSON.parse(activeFFT.env_z_json) : [];
 
       // Spektrum zrychlení je v DB uloženo v m/s² — pro zobrazení převádíme na g
-      const specAccZ = accZ.map((amp, i) => ({ f: +(i * freqRes).toFixed(1), amp: amp / 9.80665 }));
+      const specAccZ = accZ.map((amp, i) => ({ f: +(i * freqRes).toFixed(1), amp }));
       // Spektrum obálky je v DB uloženo v m/s² — pro zobrazení převádíme na g
-      const specEnvZ = envZ.map((amp, i) => ({ f: +(i * freqRes).toFixed(1), amp: amp / 9.80665 }));
+      const specEnvZ = envZ.map((amp, i) => ({ f: +(i * freqRes).toFixed(1), amp }));
       // Rychlostní spektrum je v DB v peak amplitudách — zobrazujeme v RMS (÷ √2)
       const specVel = [];
       for (let i = 0; i < Math.max(velX.length, velY.length, velZ.length); i++)
