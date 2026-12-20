@@ -397,12 +397,12 @@ export default function SensorDSPPanel({
       if (activeFFT.raw_z_preview_json) {
         const { step, values } = JSON.parse(activeFFT.raw_z_preview_json);
         values.forEach((v, k) =>
-          rawChart.push({ t: Number((k * step * (1 / 26700) * 1000).toFixed(1)), z: v / 9.80665 }));
+          rawChart.push({ t: Number((k * step * (1 / 26700) * 1000).toFixed(1)), z: v }));
       } else if (activeRecord?.raw_z_json) {
         const rawZ = JSON.parse(activeRecord.raw_z_json);
         const fs = 26700, step = Math.max(1, Math.floor(rawZ.length / 500));
         for (let i = 0; i < rawZ.length; i += step)
-          rawChart.push({ t: Number((i * (1 / fs) * 1000).toFixed(1)), z: rawZ[i] / 9.80665 }); // m/s² → g
+          rawChart.push({ t: Number((i * (1 / fs) * 1000).toFixed(1)), z: rawZ[i] }); // signál je uložen v g
       }
       const freqRes = activeFFT.frequency_resolution || 3.259;
       const accZ = activeFFT.acc_z_json ? JSON.parse(activeFFT.acc_z_json) : [];
