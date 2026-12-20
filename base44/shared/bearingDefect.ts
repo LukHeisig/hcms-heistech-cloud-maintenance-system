@@ -5,7 +5,6 @@
 
 import { computeUnbalance, machineRun } from './unbalance.ts';
 
-const G = 9.80665; // spektrum obálky je uloženo v m/s²
 export const DEFECT_TYPES = ['bpfo', 'bpfi', 'bsf', 'ftf'];
 export const BEAR_FIELDS = ['bear_rpm', 'bear_bpfo_g', 'bear_bpfi_g', 'bear_bsf_g', 'bear_ftf_g', 'bear_harm_json'];
 
@@ -60,7 +59,7 @@ export function computeBearingDefects(fft: any, bearing: any, machine: any) {
         if (frBin > 0 && i % frBin === 0) continue;
         if ((env[i] || 0) > peak) peak = env[i];
       }
-      peaks.push(+(peak / G).toFixed(5));
+      peaks.push(+peak.toFixed(5)); // spektrum obálky je uloženo v g
     }
     harm[t] = peaks;
     out[`bear_${t}_g`] = +Math.sqrt(peaks.reduce((s, p) => s + p * p, 0)).toFixed(5);

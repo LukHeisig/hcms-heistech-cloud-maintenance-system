@@ -75,12 +75,13 @@ export default async function(req) {
       return Math.sqrt(sumSq / 2);
     };
 
-    const rmsVelX = calcRMS(velX, fftLowCutHz, 1000);
-    const rmsVelY = calcRMS(velY, fftLowCutHz, 1000);
-    const rmsVelZ = calcRMS(velZ, fftLowCutHz, 1000);
-    const rmsAccZ_ms2 = calcRMS(accZ, fftLowCutHz, 6000);
-    const rmsAccZ = rmsAccZ_ms2 != null ? rmsAccZ_ms2 / 9.80665 : null;
-    const rmsEnvZ = calcRMS(envZ, fftLowCutHz, 1000);
+    // Celkové hodnoty bereme z uloženého měření (stejné jako v trendech a alarmech);
+    // výpočet ze spektra je jen záloha — spektra jsou uložena v g a mm/s
+    const rmsVelX = sd.vel_rms_x_mm_s ?? calcRMS(velX, fftLowCutHz, 1000);
+    const rmsVelY = sd.vel_rms_y_mm_s ?? calcRMS(velY, fftLowCutHz, 1000);
+    const rmsVelZ = sd.vel_rms_z_mm_s ?? calcRMS(velZ, fftLowCutHz, 1000);
+    const rmsAccZ = sd.rms_z_g ?? calcRMS(accZ, fftLowCutHz, 6000);
+    const rmsEnvZ = sd.env_rms_z ?? calcRMS(envZ, fftLowCutHz, 1000);
 
     // Helper: pásmo A/B/C/D
     const getLimitZone = (value, std, type) => {
