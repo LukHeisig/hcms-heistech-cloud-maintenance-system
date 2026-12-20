@@ -24,7 +24,7 @@ export default async function(req) {
     }
 
     // Vadné záznamy s časem v budoucnosti se nepočítají
-    const maxTs = Math.floor(Date.now() / 1000) + 3600;
+    const maxTs = Math.floor(Date.now() / 1000) + 3 * 3600; // časy jsou uložené jako místní čas (až +2 h)
     const from = machine.vibration_history_from ? Math.floor(new Date(machine.vibration_history_from).getTime() / 1000) : 0;
 
     if (action === 'trend') {

@@ -49,6 +49,18 @@
     },
     "notes": {
       "type": "string"
+    },
+    "clock_offset_sec": {
+      "type": "number",
+      "description": "Obvykl\u00fd posun hodin sn\u00edma\u010de za m\u00edstn\u00edm \u010dasem (s) \u2014 podle n\u011bj se pozn\u00e1 opo\u017ed\u011bn\u011b doru\u010den\u00e9 m\u011b\u0159en\u00ed"
+    },
+    "clock_last_delta_sec": {
+      "type": "number",
+      "description": "Posun hodin sn\u00edma\u010de u posledn\u00edho p\u0159ijat\u00e9ho m\u011b\u0159en\u00ed (s)"
+    },
+    "clock_last_raw_sec": {
+      "type": "number",
+      "description": "\u010cas z hodin sn\u00edma\u010de u posledn\u00edho p\u0159ijat\u00e9ho m\u011b\u0159en\u00ed (unix s)"
     }
   },
   "required": [

@@ -679,7 +679,9 @@ export default async function(req) {
     return Response.json({ error: "Parse failed" }, { status: 422 });
   }
 
-  // Senzory posílají pražský místní čas zakódovaný jako UTC → převod na skutečné UTC
+  // Hodiny snímačů nejsou spolehlivé → čas měření je čas přijetí na serveru, uložený jako
+  // pražský místní čas (stejně jako ho zobrazují trendy). Z hodin snímače se bere jen rozdíl
+  // proti jeho obvyklému posunu: tak se pozná měření doručené opožděně (dávka po výpadku).
   const pragueOffsetSec = (ts: number) => {
     const d = new Date(ts * 1000);
     const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
@@ -688,13 +690,30 @@ export default async function(req) {
     }).formatToParts(d).map((x) => [x.type, x.value]));
     return (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ts) * 1000) / 1000;
   };
-  const sensorTs = parsed.timestamp_unix ? parsed.timestamp_unix - pragueOffsetSec(parsed.timestamp_unix) : 0;
-  const tsValid = sensorTs > 1500000000 && sensorTs < nowSec + 86400;
-  const tsUnix = tsValid ? sensorTs : nowSec;
-  const recordTimestamp = new Date(tsUnix * 1000).toISOString();
-  if (!tsValid && parsed.timestamp_unix) {
-    console.log(`[TS] nedůvěryhodný timestamp ze senzoru (${parsed.timestamp_unix}), používám čas serveru`);
+  const nowLocal = nowSec + pragueOffsetSec(nowSec);
+  let tsUnix = nowLocal;
+  const clockUpdate: any = {};
+  if (parsed.timestamp_unix) {
+    const raw = parsed.timestamp_unix;
+    const delta = nowLocal - raw; // o kolik jdou hodiny snímače pozadu za místním časem
+    let c: any = null;
+    try {
+      c = (await base44.asServiceRole.entities.AissensSensor.filter({ sensor_id }))[0];
+    } catch (_) { /* bez evidence snímače platí čas přijetí */ }
+    const lag = c?.clock_offset_sec != null ? delta - c.clock_offset_sec : null;
+    // Dvě po sobě jdoucí různá měření se stejným posunem = hodiny snímače byly přestaveny
+    const stable = c?.clock_last_delta_sec != null && Math.abs(delta - c.clock_last_delta_sec) <= 120
+      && Math.abs(raw - (c.clock_last_raw_sec || 0)) >= 1800;
+    if (lag != null && lag > 120 && lag < 30 * 86400 && !stable) {
+      tsUnix = raw + c.clock_offset_sec;
+      console.log(`[TS] ${sensor_id}: měření doručeno se zpožděním ${Math.round(lag / 60)} min`);
+    } else {
+      clockUpdate.clock_offset_sec = delta;
+    }
+    clockUpdate.clock_last_delta_sec = delta;
+    clockUpdate.clock_last_raw_sec = raw;
   }
+  const recordTimestamp = new Date(tsUnix * 1000).toISOString();
 
   let msgRecord = null;
   let sensorDataRecord = null;
@@ -828,6 +847,7 @@ export default async function(req) {
     if (parsed?.battery_voltage != null) updateData.last_battery_voltage = parsed.battery_voltage;
     if (parsed?.temperature != null) updateData.last_temperature = parsed.temperature;
     if (parsed?.rssi != null) updateData.last_signal_strength = parsed.rssi;
+    Object.assign(updateData, clockUpdate);
 
     if (existing.length > 0) {
       await base44.asServiceRole.entities.AissensSensor.update(existing[0].id, updateData);

@@ -331,7 +331,7 @@ ${u.trend ? "<p>Hodnota zatím limit nepřekročila, ale podle trendu za posledn
         const from = Math.floor(Date.now() / 1000) - 5 * 86400;
         const ffts = await base44.asServiceRole.entities.SensorFFTData.filter(
           // $lte: vadné záznamy snímače s časem v budoucnosti se nepočítají
-          { sensor_id: assignment.sensor_id, timestamp_unix: { $gte: from, $lte: Math.floor(Date.now() / 1000) + 3600 } }, '-timestamp_unix', 400
+          { sensor_id: assignment.sensor_id, timestamp_unix: { $gte: from, $lte: Math.floor(Date.now() / 1000) + 3 * 3600 } }, '-timestamp_unix', 400
         );
         const allRunning = ffts.map(f => computeUnbalance(f, thr, machineRun(machine), { min: machine.rpm_min, max: machine.rpm_max }))
           .filter(r => r && r.running);

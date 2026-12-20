@@ -29,7 +29,7 @@ export default async function(req) {
     const runThr = machineRun(machine);
     const rpmRange = { min: machine.rpm_min, max: machine.rpm_max };
     // Vadné záznamy snímače s časem v budoucnosti se nepočítají
-    const maxTs = Math.floor(Date.now() / 1000) + 3600;
+    const maxTs = Math.floor(Date.now() / 1000) + 3 * 3600; // časy jsou uložené jako místní čas (až +2 h)
 
     // Trend jednoho snímače + predikce (7–90 dní)
     if (sensorId) {
