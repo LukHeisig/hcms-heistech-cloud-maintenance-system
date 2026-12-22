@@ -539,6 +539,8 @@ export default function Dashboard() {
     const vibrationMachines = machines.filter(machine => vibrationLines.some(line => line.id === machine.line_id));
     return <ModuleDashboard
       demipEnabled={modDemip} vibrationEnabled={modVibration}
+      revisionsEnabled={userHasModule(user, "enable_revisions", moduleCtx)}
+      revisions={{ user, companies: visibleCompanies.filter(company => company.enable_revisions === true) }}
       loading={!user || (admin ? isLoadingCompanies : isLoadingUserCompany)}
       description={admin ? user?.user_type === "superAdmin" ? "Přehled všech podniků v systému" : `Přehled vašich ${activeCompanies.length} přiřazených podniků` : userCompany?.name || "Přehled podniku"}
       demip={{
