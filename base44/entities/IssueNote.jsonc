@@ -1,0 +1,88 @@
+{
+  "name": "IssueNote",
+  "type": "object",
+  "properties": {
+    "issue_id": {
+      "type": "string",
+      "description": "ID z\u00e1vady, ke kter\u00e9 pozn\u00e1mka pat\u0159\u00ed"
+    },
+    "company_id": {
+      "type": "string",
+      "description": "ID podniku, ve kter\u00e9m z\u00e1vada vznikla"
+    },
+    "text": {
+      "type": "string",
+      "description": "Text pozn\u00e1mky"
+    },
+    "author_name": {
+      "type": "string",
+      "description": "Jm\u00e9no autora v dob\u011b z\u00e1pisu (autor a \u010das se ukl\u00e1daj\u00ed automaticky v created_by a created_date)"
+    }
+  },
+  "required": [
+    "issue_id",
+    "company_id",
+    "text"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.user_type": "superAdmin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.user_type": "admin"
+          }
+        },
+        {
+          "data.company_id": "{{user.data.company_id}}"
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.user_type": "superAdmin"
+          }
+        },
+        {
+          "data.company_id": "{{user.data.company_id}}"
+        },
+        {
+          "data.company_id": {
+            "$in": "{{user.data.assigned_company_ids}}"
+          }
+        }
+      ]
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "data.user_type": "superAdmin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.user_type": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.user_type": "manager"
+          }
+        }
+      ]
+    }
+  }
+}

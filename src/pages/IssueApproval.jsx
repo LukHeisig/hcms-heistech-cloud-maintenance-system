@@ -267,7 +267,7 @@ export default function IssueApproval() {
     const issueId = urlParams.get("issue");
     const action = urlParams.get("action");
 
-    if (issueId && action && allVisibleIssues.length > 0) {
+    if (issueId && action && canResolveIssues && allVisibleIssues.length > 0) {
        const issue = allVisibleIssues.find(i => i.id === issueId);
        if (issue) {
           if (action === 'create_wo' && !showCreateWorkOrderDialog && !selectedIssue) {
@@ -702,7 +702,7 @@ export default function IssueApproval() {
           <Card className="mb-6 border-blue-200 bg-blue-50">
             <CardContent className="p-4">
               <p className="text-sm text-blue-900">
-                <strong>Informace:</strong> Pouze vedoucí a administrátoři mohou označovat závady jako vyřešené.
+                <strong>Informace:</strong> Kliknutím na závadu otevřete detail, kde můžete přidat poznámku. Upravovat a uzavírat závady mohou pouze vedoucí a administrátoři.
               </p>
             </CardContent>
           </Card>
@@ -735,7 +735,7 @@ export default function IssueApproval() {
               </Card>
             ) : (
               <div className="space-y-4">
-                {user?.user_type !== 'manager' ? (
+                {user?.user_type !== 'manager' && user?.user_type !== 'technician' ? (
                    <Accordion type="multiple" className="space-y-4">
                      {Object.entries(groupedReportedIssues).map(([companyId, data]) => (
                        <AccordionItem key={companyId} value={companyId} className="demip-issue-company bg-white border rounded-lg px-4">

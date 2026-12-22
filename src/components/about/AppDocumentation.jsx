@@ -180,7 +180,7 @@ export default function AppDocumentation() {
               <p><strong>Motohodiny:</strong> z vibrací se každých 15 minut počítá doba chodu stroje (práh v mm/s, výchozí 0,3). Denní historie je v grafu na kartě stroje. Když stroj neběží a snímače jsou online, zobrazí se stav „Stroj stojí“. Zapíná se v administraci stroje.</p>
             </PageBlock>
 
-            <PageBlock icon={AlertTriangle} title="Správa závad" route="/IssueApproval" roles={["Manager", "Admin", "SuperAdmin"]}>
+            <PageBlock icon={AlertTriangle} title="Správa závad" route="/IssueApproval" roles={["Technik (jen detail a poznámky)", "Manager", "Admin", "SuperAdmin"]}>
               <p>Workflow pro schvalování nahlášených závad. Závady přicházejí ve stavu „reported", schvalovatel je posune dál nebo zamítne. Odznak v menu ukazuje počet čekajících závad v rámci viditelných podniků.</p>
             </PageBlock>
 

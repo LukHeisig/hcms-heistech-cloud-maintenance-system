@@ -29,6 +29,7 @@ import { format } from "date-fns";
 import { cs } from "date-fns/locale";
 import { useViewMode } from "@/components/ViewModeContext";
 import "@/components/issues/demipIssueDetail.css";
+import IssueNotes from "@/components/issues/IssueNotes";
 
 export default function IssueDetail() {
   const navigate = useNavigate();
@@ -380,6 +381,8 @@ export default function IssueDetail() {
                     </p>
                  </CardContent>
               </Card>
+
+              <IssueNotes issueId={issue.id} companyId={line?.company_id} user={user} />
 
               {/* Action Buttons */}
               <div className="issue-detail-actions flex justify-end gap-3">
