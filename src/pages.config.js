@@ -75,7 +75,6 @@ import MobileHome from './pages/MobileHome';
 import MqttSensors from './pages/MqttSensors';
 import PendingApproval from './pages/PendingApproval';
 import Settings from './pages/Settings';
-import Setup from './pages/Setup';
 import UserMonitoring from './pages/UserMonitoring';
 import Users from './pages/Users';
 import VibrationOnline from './pages/VibrationOnline';
@@ -112,7 +111,6 @@ export const PAGES = {
     "MqttSensors": MqttSensors,
     "PendingApproval": PendingApproval,
     "Settings": Settings,
-    "Setup": Setup,
     "UserMonitoring": UserMonitoring,
     "Users": Users,
     "VibrationOnline": VibrationOnline,
