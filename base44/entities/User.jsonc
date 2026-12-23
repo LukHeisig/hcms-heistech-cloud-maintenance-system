@@ -10,7 +10,14 @@
         "manager",
         "technician"
       ],
-      "description": "Role u\u017eivatele v syst\u00e9mu"
+      "description": "Role u\u017eivatele v syst\u00e9mu",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "department": {
       "type": "string",
@@ -22,14 +29,28 @@
     },
     "company_id": {
       "type": "string",
-      "description": "ID podniku (pro manager a technician)"
+      "description": "ID podniku (pro manager a technician)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "assigned_company_ids": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "ID p\u0159i\u0159azen\u00fdch podnik\u016f (pouze pro admin)"
+      "description": "ID p\u0159i\u0159azen\u00fdch podnik\u016f (pouze pro admin)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "phone": {
       "type": "string",
@@ -62,7 +83,14 @@
     "access_until": {
       "type": "string",
       "format": "date-time",
-      "description": "Datum a \u010das vypr\u0161en\u00ed p\u0159\u00edstupu do aplikace (null = neomezen\u00fd p\u0159\u00edstup)"
+      "description": "Datum a \u010das vypr\u0161en\u00ed p\u0159\u00edstupu do aplikace (null = neomezen\u00fd p\u0159\u00edstup)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     }
   },
   "required": [
